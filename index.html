@@ -80,7 +80,7 @@ h1.page{font-family:var(--disp); font-weight:800; font-size:26px; letter-spacing
 .toolbar{display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--line)}
 .chips{display:flex; gap:6px; flex-wrap:wrap}
 .chip{appearance:none; border:1px solid var(--line); background:#fff; color:var(--slate); font-family:var(--disp); font-weight:600; font-size:12.5px; padding:6px 12px; border-radius:999px; cursor:pointer}
-.chip[aria-pressed="true"]{background:var(--ink); color:#fff; border-color:var(--ink)}
+.chip[aria-pressed="true"],.chip.on{background:var(--ink); color:#fff; border-color:var(--ink)}
 .search{margin-left:auto; min-width:190px; padding:8px 11px; border:1px solid var(--line); border-radius:9px; font-size:13.5px; font-family:var(--body)}
 .search:focus{outline:2px solid var(--ink); border-color:var(--ink)}
 .scroll{overflow-x:auto}
@@ -176,7 +176,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
 
 <div class="topbar">
   <div class="topbar-inner">
-    <div class="brand"><span class="mark">La <span class="b">Corbeille</span></span><span class="sub">Cordée · Paris-Dauphine</span><span class="ver" title="Version du fichier en ligne">v13 · 17 nov.</span></div>
+    <div class="brand"><span class="mark">La <span class="b">Corbeille</span></span><span class="sub">Cordée · Paris-Dauphine</span><span class="ver" title="Version du fichier en ligne">v16 · 30 nov.</span></div>
     <div class="status"><span id="dot" class="dot off"></span><span id="statusTxt">Chargement…</span></div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-view="trade">Mon portefeuille</button>
@@ -397,6 +397,22 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
               <option value="60000">60 secondes — lent</option>
             </select>
           </div>
+
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer">
+              <input type="checkbox" id="calOn"> Ouvrir et fermer le marché automatiquement</label>
+            <p class="hint" style="font-size:12px;color:var(--muted);margin:6px 0 10px">Hors de ces créneaux, les élèves consultent leur portefeuille sans pouvoir passer d'ordre. Restez dans les heures d'Euronext — 9 h à 17 h 30 — pour que les cours évoluent réellement pendant la séance.</p>
+            <div id="calJours" class="chips" style="margin-bottom:10px"></div>
+            <div class="grid2" style="gap:10px">
+              <div class="field"><label for="calDeb">Ouverture</label><input id="calDeb" type="time" value="15:45"></div>
+              <div class="field"><label for="calFin">Clôture</label><input id="calFin" type="time" value="17:30"></div>
+            </div>
+            <div class="ctrlrow" style="margin:4px 0 0">
+              <button class="btn btn-gold" id="calSave">Enregistrer les créneaux</button>
+              <button class="btn btn-ghost" id="calAuto">Rendre la main au calendrier</button>
+            </div>
+            <p class="hint" style="font-size:12px;margin:10px 0 0" id="calState">—</p>
+          </div>
         </div>
         <div class="card pad">
           <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 14px;font-size:16px">Règles du jeu</h2>
@@ -434,7 +450,13 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
         <div class="scroll"><table id="cmpTable">
           <thead><tr><th class="l">Groupe</th><th>Valeur<br>totale</th><th>Performance<br>du groupe</th><th>Marché<br>(ETF CAC 40)</th><th>Écart<br>au marché</th><th>Lignes</th><th>Opé-<br>rations</th><th>Voir</th></tr></thead>
           <tbody id="cmpBody"></tbody></table></div>
-        <div class="ctrlrow" style="margin:14px 0 0">
+        <div class="field" style="max-width:420px;margin:14px 0 0">
+          <label for="benchESGIn">Cours de l'ETF CAC 40 ESG au lancement de la partie (€)</label>
+          <input id="benchESGIn" type="text" inputmode="decimal" placeholder="laisser vide pour masquer cette référence">
+          <div class="hint">Tant que ce cours n'est pas renseigné, la comparaison au CAC 40 ESG n'apparaît pas : elle serait calculée sur une période plus courte que celle des portefeuilles, et donc fausse.</div>
+        </div>
+        <div class="ctrlrow" style="margin:10px 0 0">
+          <button class="btn btn-gold" id="benchESGSave">Enregistrer la référence ESG</button>
           <button class="btn btn-ghost" id="fixBench">Figer la référence du marché maintenant</button>
           <button class="btn btn-ghost" id="expCmp">Exporter ce tableau (CSV)</button>
         </div>
@@ -469,8 +491,9 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
         <p class="hint" style="font-size:12px;color:var(--muted);margin:0 0 12px">Sans code, n'importe quel poste peut passer des ordres au nom de n'importe quelle équipe. Avec un code, chaque groupe le saisit une seule fois : le poste s'en souvient ensuite. Le groupe Invité reste libre.</p>
         <div id="codesBox" style="margin-bottom:12px">—</div>
         <div class="ctrlrow" style="margin:0">
-          <button class="btn btn-gold" id="codesGen">Générer les codes</button>
+          <button class="btn btn-gold" id="codesGen">Générer les codes manquants</button>
           <button class="btn btn-ghost" id="codesPrint">Fiche à découper (à imprimer)</button>
+          <button class="btn btn-ghost" id="codesRegen">Tout régénérer</button>
           <button class="btn btn-ghost" id="codesOff">Désactiver les codes</button>
           <button class="btn btn-ghost" id="codesForget">Oublier les groupes mémorisés sur ce poste</button>
         </div>
@@ -604,7 +627,8 @@ const STOCKS = [
 ];
 // ETF actions éligibles PEA  [id, nom, cours, profil, synthétique]
 const ETFS = [
-  ["CAC","ETF CAC 40",83.51,"etf",false], ["MSE","ETF Euro Stoxx 50",72.58,"etf",false],
+  ["CAC","ETF CAC 40",83.51,"etf",false], ["E40","ETF CAC 40 ESG",12.51,"etf",false],
+  ["MSE","ETF Euro Stoxx 50",72.58,"etf",false],
   ["CEU","ETF MSCI Europe",442.7,"etf",false], ["PE500","ETF S&P 500 (PEA)",54.95,"etf",true],
   ["CW8","ETF MSCI World (PEA)",689.94,"etf",true], ["ANX","ETF Nasdaq 100 (PEA)",80.0,"etfx",true],
   ["PAEEM","ETF MSCI Émergents (PEA)",36.745,"etfx",true], ["PMEH","ETF Immobilier Europe (PEA)",12.56,"reit",false]
@@ -696,7 +720,8 @@ let SPARK_N=0;
 
 function defaultCfg(){ const groups=[]; for(let i=1;i<=6;i++) groups.push({id:"g"+i,name:"Groupe "+i});
   return { v:2, budget:10000, feePct:0.20, teacherPin:"1234", groups,
-    market:{started:false,running:false,startedAt:null,accumTicks:0,tickMs:10000}, resetToken:0,
+    market:{started:false,running:false,startedAt:null,accumTicks:0,tickMs:10000,auto:false},
+    horaires:{actif:false,jours:[1,2,3,4,5],debut:"15:45",fin:"17:30"}, resetToken:0,
     realtime:{ mode:"sim", url:"" } }; }
 function freshPf(id){ return { id, cash:CFG.budget, holdings:{}, txs:[], rt:CFG.resetToken }; }
 function getPf(id){ let pf=PFS[id]; if(!(pf && pf.rt===CFG.resetToken)) pf=freshPf(id);
@@ -744,9 +769,15 @@ async function demanderCode(gid){
   if(rep.motif===attendu){ memoriserAcces(gid,rep.motif); return true; }
   toast("Code incorrect pour "+g.name+".",true); return false;
 }
-function genererCodes(){
-  const c={}; const pris={};
+/* conserver = true : les équipes déjà pourvues gardent leur code, seuls les
+   nouveaux groupes en reçoivent un. Évite de faire ressaisir toute la classe
+   quand on ajoute un groupe en cours d'année. */
+function genererCodes(conserver){
+  const anciens = (conserver && CFG && CFG.codes) ? CFG.codes : {};
+  const c={}, pris={};
+  for(const k in anciens){ if(anciens[k]) pris[anciens[k]]=1; }
   (CFG.groups||[]).filter(g=>!g.guest).forEach(g=>{
+    if(anciens[g.id]){ c[g.id]=anciens[g.id]; return; }
     let n; do{ n=String(Math.floor(1000+Math.random()*9000)); }while(pris[n]);
     pris[n]=1; c[g.id]=n; });
   return c;
@@ -820,7 +851,12 @@ function $(s){ return document.querySelector(s); }
    ===================================================================== */
 function renderStatus(){ const st=marketStatus(),d=$("#dot"),x=$("#statusTxt");
   d.className="dot "+(st==="live"?"live":st==="pause"?"pause":"off");
-  x.textContent= st==="live"?"Marché en direct":st==="pause"?"Marché en pause":"Marché non démarré"; }
+  let txt = st==="live"?"Marché en direct":st==="pause"?"Marché en pause":"Marché non démarré";
+  if(calActif() && CFG.market && CFG.market.auto!==false && CFG.market.started){
+    if(st==="live"){ const f=finCreneauDe(new Date()); if(f) txt="Marché en direct · clôture à "+minHhmm(f.getHours()*60+f.getMinutes()).replace(":"," h "); }
+    else { const p=prochaineOuverture(); if(p) txt="Marché fermé · ouverture "+p.libelle; }
+  }
+  x.textContent=txt; }
 function renderTape(){ const t=currentTick();
   const make=()=>INSTRUMENTS.map(i=>{ const p=priceAt(i,t),v=(p/refPrice(i)-1)*100,up=v>=0;
     return `<span class="tape-item"><span class="tk">${i.id}</span><span class="px">${pxf.format(p)}</span><span class="${up?'tape-up':'tape-dn'}">${pct(v)}</span></span>`; }).join("");
@@ -1028,9 +1064,11 @@ function updateReadOnly(){
   const st=marketStatus();
   if(st==="live"){ box.style.display="none"; return; }
   box.style.display="block";
-  box.innerHTML = realOn()
-    ? "<b>Mode consultation.</b> Le marché n'est pas ouvert par votre professeur : vous pouvez suivre la valeur de votre portefeuille, qui évolue avec les cours réels, mais les ordres sont désactivés."
-    : "<b>Mode consultation.</b> Le marché est fermé ou en pause : les cours sont figés et les ordres désactivés. Vous pouvez consulter vos positions et votre carnet d'ordres.";
+  const p=(calActif() && CFG.market && CFG.market.auto!==false) ? prochaineOuverture() : null;
+  const quand = p ? ` <b>Prochaine ouverture ${p.libelle}.</b>` : "";
+  box.innerHTML = (realOn()
+    ? "<b>Mode consultation.</b> Le marché n'est pas ouvert : vous pouvez suivre la valeur de votre portefeuille, qui évolue avec les cours réels, mais les ordres sont désactivés."
+    : "<b>Mode consultation.</b> Le marché est fermé ou en pause : les cours sont figés et les ordres désactivés. Vous pouvez consulter vos positions et votre carnet d'ordres.") + quand;
 }
 async function actualiser(){
   const b=$("#refreshBtn"); if(b){ b.disabled=true; b.textContent="Actualisation…"; }
@@ -1090,6 +1128,14 @@ function fixerBench(){ const i=BY_ID.CAC; if(!i||!CFG||!CFG.market) return false
 function perfMarche(){ const i=BY_ID.CAC; if(!i) return null;
   const base=benchRef(); if(!base) return null;
   return (priceAt(i,currentTick())/base-1)*100; }
+/* Seconde référence : l'ETF CAC 40 ESG. Son cours de départ n'est pas déductible
+   du fichier (le titre a été ajouté en cours de partie) : il est saisi par
+   l'enseignant. Sans cette valeur, la colonne reste vide plutôt que fausse. */
+function benchRefESG(){ const m=CFG&&CFG.market;
+  return (m && typeof m.benchESG==="number" && m.benchESG>0) ? m.benchESG : null; }
+function perfMarcheESG(){ const i=BY_ID.E40; if(!i) return null;
+  const base=benchRefESG(); if(!base) return null;
+  return (priceAt(i,currentTick())/base-1)*100; }
 function renderAnalyse(){
   const box=$("#anaBody"); if(!box) return;
   if(!MY){ box.innerHTML='<div class="card pad"><p style="margin:0;color:var(--muted)">Choisissez d\'abord votre groupe dans l\'onglet « Mon portefeuille ».</p></div>'; return; }
@@ -1099,6 +1145,8 @@ function renderAnalyse(){
   const plusGrosse = a.lignes.length ? a.lignes[0].valeur/(total||1)*100 : 0;
   const parCat={action:0,etf:0,oblig:0}; a.lignes.forEach(l=>{ parCat[l.cat]=(parCat[l.cat]||0)+l.valeur; });
   const pm=perfMarche(), ecart=(pm!=null)? perf-pm : null;
+  const pmE=perfMarcheESG(), ecartE=(pmE!=null)? perf-pmE : null,
+        ecartIdx=(pm!=null&&pmE!=null)? pmE-pm : null;
   const barre=(lab,val,tot,couleur)=>{ const pc = tot>0? val/tot*100 : 0;
     return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px"><span>'+lab+'</span><span class="mono">'+eur0.format(val)+' · '+pc.toFixed(0)+' %</span></div><div style="height:8px;background:#EDF1F5;border-radius:99px;overflow:hidden"><div style="width:'+pc.toFixed(1)+'%;height:100%;background:'+couleur+'"></div></div></div>'; };
   const lignesHTML = a.lignes.length ? a.lignes.map(l=>'<tr><td class="l"><span class="tk">'+l.id+'</span> '+l.nom+'</td><td class="mono">'+l.qty+'</td><td class="px">'+(l.pru!=null?pxf.format(l.pru)+" €":"—")+'</td><td class="px">'+pxf.format(l.cours)+' €</td><td class="px">'+eur0.format(l.valeur)+'</td><td class="mono '+(l.pv!=null?cls(l.pv):"")+'">'+(l.pv!=null?(l.pv>=0?"+":"")+eur2.format(l.pv):"—")+'</td><td class="mono '+(l.pvPct!=null?cls(l.pvPct):"")+'">'+(l.pvPct!=null?pct(l.pvPct):"—")+'</td><td class="mono">'+(total>0?(l.valeur/total*100).toFixed(1)+" %":"—")+'</td></tr>').join("")
@@ -1131,8 +1179,13 @@ function renderAnalyse(){
   +'<div><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">Mon portefeuille</div><div class="mono '+cls(perf)+'" style="font-size:24px">'+pct(perf)+'</div></div>'
   +'<div><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">ETF CAC 40</div><div class="mono '+(pm!=null?cls(pm):"")+'" style="font-size:24px">'+(pm!=null?pct(pm):"—")+'</div></div>'
   +'<div><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">Écart</div><div class="mono '+(ecart!=null?cls(ecart):"")+'" style="font-size:24px">'+(ecart!=null?pct(ecart):"—")+'</div></div>'
-  +'</div><p style="font-size:12.5px;color:var(--muted);margin:0 0 6px"><b>Les deux chiffres portent sur la même période</b> : depuis le lancement de la partie ('+benchLabel()+').</p>'
-  +'<p style="font-size:12.5px;color:var(--muted);margin:0">L\'ETF CAC 40 sert de référence : il reflète la moyenne du marché parisien. Battre le marché est plus difficile qu\'il n\'y paraît.</p></div>'
+  +(pmE!=null?'<div style="border-left:1px solid var(--line);padding-left:26px"><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">ETF CAC 40 ESG</div><div class="mono '+cls(pmE)+'" style="font-size:24px">'+pct(pmE)+'</div></div>'
+    +'<div><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">Écart à l\'ESG</div><div class="mono '+(ecartE!=null?cls(ecartE):"")+'" style="font-size:24px">'+(ecartE!=null?pct(ecartE):"—")+'</div></div>':"")
+  +'</div><p style="font-size:12.5px;color:var(--muted);margin:0 0 6px"><b>Tous ces chiffres portent sur la même période</b> : depuis le lancement de la partie ('+benchLabel()+').</p>'
+  +'<p style="font-size:12.5px;color:var(--muted);margin:0 0 6px">L\'ETF CAC 40 sert de référence : il reflète la moyenne du marché parisien. Battre le marché est plus difficile qu\'il n\'y paraît.</p>'
+  +(pmE!=null
+    ? '<p style="font-size:12.5px;color:var(--muted);margin:0"><b>Deuxième référence :</b> l\'ETF CAC 40 ESG suit un indice qui retient les 40 meilleures notes environnementales, sociales et de gouvernance du CAC Large 60, en excluant notamment le charbon, les sables bitumineux, les armes controversées et le tabac. Sur la période, les deux indices divergent de '+(ecartIdx!=null?('<b class="mono '+cls(ecartIdx)+'">'+Math.abs(ecartIdx).toFixed(2).replace(".",",")+' points</b>'):"—")+' : la sélection ESG a '+(ecartIdx==null?"":(ecartIdx>=0?'fait <b>mieux</b>':'fait <b>moins bien</b>'))+' que le marché dans son ensemble. Ce constat vaut pour cette période seulement, et ne dit rien de ce qui se passera ensuite.</p>'
+    : '')+'</div>'
   +'</div>'
   +'<div class="card tablecard" style="margin-bottom:20px"><div class="tablehead"><h2>Détail de mes positions</h2><span class="pos">PRU = prix de revient unitaire, frais inclus</span></div>'
   +'<div class="scroll"><table><thead><tr><th class="l">Valeur</th><th>Qté</th><th>PRU</th><th>Cours<br>actuel</th><th>Valeur</th><th>Plus/moins-<br>value</th><th>En %</th><th>Poids</th></tr></thead><tbody>'+lignesHTML+'</tbody></table></div></div>'
@@ -1145,7 +1198,10 @@ function paint(){ renderStatus();
   else if(CURVIEW==="analyse") renderAnalyse();
   else if(CURVIEW==="board") renderBoard();
   else if(CURVIEW==="prof"){ $("#gate").style.display=PROF_OK?"none":"block"; $("#profPanel").style.display=PROF_OK?"block":"none"; if(PROF_OK) fillProf(); } }
-function liveTick(){ renderStatus(); renderTape();
+let CAL_N=0;
+function liveTick(){
+  if((CAL_N++ % 5)===0) appliquerCalendrier();   // vérification du calendrier toutes les 5 s
+  renderStatus(); renderTape();
   /* Sans groupe choisi, la grille doit suivre les données qui arrivent de Firebase,
      sinon elle reste figée sur le budget de départ alors que les portefeuilles ont bougé. */
   if(CURVIEW==="trade"&&!MY){ renderPicker(); }
@@ -1239,7 +1295,9 @@ function fillProf(){ $("#budgetIn").value=CFG.budget; $("#feeIn").value=CFG.feeP
   const nEleves=groupesClasses().length; $("#nbGroups").value=String(Math.min(8,Math.max(4,nEleves)));
   const gc=$("#guestOn"); if(gc) gc.checked = (CFG.groups||[]).some(g=>g.guest);
   renderGroupNames(); renderMState();
-  renderProfGroups(); fillRt(); fillEps(); renderCodes(); }
+  const be=$("#benchESGIn");
+  if(be) be.value = (CFG.market && CFG.market.benchESG>0) ? String(CFG.market.benchESG).replace(".", ",") : "";
+  renderProfGroups(); fillRt(); fillEps(); renderCodes(); fillCal(); }
 function fillRt(){ const rt=(CFG.realtime||{mode:"sim",url:""});
   const m=$("#rtMode"), u=$("#rtUrl"); if(m) m.value=rt.mode==="live"?"live":"sim"; if(u) u.value=rt.url||"";
   renderRtState(); }
@@ -1255,6 +1313,64 @@ function renderRtState(){ const el=$("#rtState"); if(!el) return;
     + (ferme?"  ⚠ Bourse fermée (9h–17h30, du lundi au vendredi) : les cours ne bougeront pas.":"");
   el.style.color= ferme?"#B8860B":"#157A4D"; }
 /* Euronext Paris : 9h00–17h30, du lundi au vendredi (heure de Paris) */
+/* ============ Calendrier d'ouverture automatique ============
+   Le calendrier ne remplace pas le moteur de temps : il déclenche exactement les
+   mêmes bascules que les boutons Démarrer et Mettre en pause, au bon moment.
+   N'importe quel poste connecté peut effectuer la bascule ; l'écriture étant
+   idempotente, deux postes simultanés produisent le même état. */
+const JOURS_COURTS=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+function hhmmMin(s){ const p=String(s||"").split(":"); const h=parseInt(p[0],10), m=parseInt(p[1],10);
+  return (isFinite(h)?h:0)*60+(isFinite(m)?m:0); }
+function minHhmm(v){ const h=Math.floor(v/60), m=v%60; return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0"); }
+function calActif(){ const H=CFG&&CFG.horaires;
+  return !!(H && H.actif && Array.isArray(H.jours) && H.jours.length && hhmmMin(H.fin)>hhmmMin(H.debut)); }
+function dansCreneau(d){
+  if(!calActif()) return false;
+  d=d||new Date(); const H=CFG.horaires;
+  if(H.jours.indexOf(d.getDay())<0) return false;
+  const m=d.getHours()*60+d.getMinutes();
+  return m>=hhmmMin(H.debut) && m<hhmmMin(H.fin);
+}
+/* Fin du créneau du jour de la date donnée, ou null si ce jour n'en a pas. */
+function finCreneauDe(d){
+  if(!calActif()) return null;
+  const H=CFG.horaires; if(H.jours.indexOf(d.getDay())<0) return null;
+  const f=new Date(d); f.setHours(Math.floor(hhmmMin(H.fin)/60), hhmmMin(H.fin)%60, 0, 0); return f;
+}
+/* Prochaine ouverture à partir de maintenant : {date, libelle} ou null. */
+function prochaineOuverture(d){
+  if(!calActif()) return null;
+  const H=CFG.horaires, deb=hhmmMin(H.debut), base=d||new Date();
+  for(let k=0;k<8;k++){
+    const t=new Date(base.getTime()+k*86400000);
+    if(H.jours.indexOf(t.getDay())<0) continue;
+    if(k===0 && (base.getHours()*60+base.getMinutes())>=deb) continue;
+    t.setHours(Math.floor(deb/60), deb%60, 0, 0);
+    const quand = k===0 ? "aujourd'hui" : (k===1 ? "demain" : JOURS_COURTS[t.getDay()]);
+    return { date:t, libelle:`${quand} à ${minHhmm(deb).replace(":"," h ")}` };
+  }
+  return null;
+}
+/* Bascule à effectuer, le cas échéant, d'après le calendrier. */
+async function appliquerCalendrier(){
+  if(!calActif() || !CFG.market || !CFG.market.started || CFG.market.auto===false) return;
+  const doitEtreOuvert=dansCreneau();
+  if(doitEtreOuvert === !!CFG.market.running) return;          // déjà dans le bon état
+  if(doitEtreOuvert){ CFG.market.running=true; CFG.market.startedAt=Date.now(); }
+  else {
+    // Le marché a pu rester ouvert après la clôture si aucun poste n'était connecté :
+    // on ne compte alors que le temps réellement écoulé à l'intérieur du créneau.
+    const m=CFG.market;
+    if(m.running && m.startedAt){
+      const fin=finCreneauDe(new Date(m.startedAt));
+      const borne=fin ? Math.min(Date.now(), fin.getTime()) : Date.now();
+      m.accumTicks=(m.accumTicks||0)+Math.max(0, Math.floor((borne-m.startedAt)/m.tickMs));
+    }
+    m.running=false; m.startedAt=null;
+  }
+  try{ await saveCfg(); }catch(e){}
+  renderStatus(); renderMState();
+}
 function bourseOuverte(d){
   d = d || new Date();
   let h, min, jour;
@@ -1282,13 +1398,32 @@ async function profStart(){
     fixerBench();   // fige le niveau du marché au moment même du lancement
   }
   else if(!CFG.market.running){ CFG.market.running=true; CFG.market.startedAt=Date.now(); }
+  CFG.market.auto=false;   // commande manuelle : le calendrier reprend la main sur demande
   await saveCfg(); renderMState(); renderStatus(); toast("Marché ouvert."); }
-async function profPause(){ if(CFG.market.running){ CFG.market.accumTicks=currentTick(); CFG.market.running=false; CFG.market.startedAt=null;
+async function profAuto(){
+  if(!calActif()){ toast("Renseignez d'abord des jours et des horaires valides.",true); return; }
+  CFG.market.auto=true; await saveCfg(); await appliquerCalendrier(); renderMState(); renderStatus();
+  const p=prochaineOuverture();
+  toast(dansCreneau() ? "Calendrier activé : le marché est ouvert." : (p?`Calendrier activé. Prochaine ouverture ${p.libelle}.`:"Calendrier activé."));
+}
+async function profPause(){ CFG.market.auto=false;   // une pause manuelle suspend le calendrier
+  if(CFG.market.running){ CFG.market.accumTicks=currentTick(); CFG.market.running=false; CFG.market.startedAt=null;
   await saveCfg(); renderMState(); renderStatus(); toast("Marché en pause."); } }
 async function profResetMarket(){ if(!confirm("Réinitialiser le marché ? Les cours repartent de leur valeur initiale (les portefeuilles ne sont pas effacés).")) return;
   CFG.market={started:false,running:false,startedAt:null,accumTicks:0,tickMs:CFG.market.tickMs};
   for(const k in PATHS) delete PATHS[k]; await saveCfg(); renderMState(); renderStatus(); toast("Marché réinitialisé."); }
 /* Les portefeuilles repartent du budget : la référence du marché doit repartir du même instant. */
+async function profSaveBenchESG(){
+  const el=$("#benchESGIn"); if(!el) return;
+  const brut=(el.value||"").trim().replace(",", ".");
+  if(!brut){ delete CFG.market.benchESG; await saveCfg(); renderProfGroups();
+    if(CURVIEW==="analyse") renderAnalyse(); toast("Référence ESG retirée."); return; }
+  const v=parseFloat(brut);
+  if(!(isFinite(v) && v>0)){ toast("Saisissez un cours en euros, par exemple 12,34.",true); return; }
+  CFG.market.benchESG=v; await saveCfg(); renderProfGroups();
+  if(CURVIEW==="analyse") renderAnalyse();
+  toast("Référence ESG enregistrée : "+pxf.format(v)+" €.");
+}
 async function profFixBench(){ if(!fixerBench()){ toast("Cours de l'ETF CAC 40 indisponible.",true); return; }
   await saveCfg(); renderMState(); renderProfGroups(); if(CURVIEW==="analyse") renderAnalyse();
   toast("Référence du marché figée sur le cours actuel de l'ETF CAC 40."); }
@@ -1415,6 +1550,42 @@ async function profSave(){ CFG.budget=Math.max(0,parseFloat($("#budgetIn").value
   if(rm&&ru) CFG.realtime={ mode:rm.value, url:(ru.value||"").trim() };
   await saveCfg(); toast("Configuration enregistrée."); renderMState(); renderRtState();
   if(CFG.realtime && CFG.realtime.mode==="live") fetchReal(true).then(()=>{ renderRtState(); buildMarket(); }); }
+/* ----- Réglage des créneaux d'ouverture ----- */
+function fillCal(){
+  const H=(CFG&&CFG.horaires)||{actif:false,jours:[1,2,3,4,5],debut:"15:45",fin:"17:30"};
+  const c=$("#calOn"); if(c) c.checked=!!H.actif;
+  const d=$("#calDeb"); if(d) d.value=H.debut||"15:45";
+  const f=$("#calFin"); if(f) f.value=H.fin||"17:30";
+  const box=$("#calJours");
+  if(box) box.innerHTML=[1,2,3,4,5,6,0].map(j=>{
+    const on=(H.jours||[]).indexOf(j)>=0;
+    return `<button class="chip${on?" on":""}" data-caljour="${j}">${JOURS_COURTS[j].slice(0,3)}</button>`; }).join("");
+  renderCalState();
+}
+function renderCalState(){
+  const el=$("#calState"); if(!el) return;
+  if(!calActif()){ el.textContent="Créneaux inactifs : le marché ne s'ouvre que par les boutons ci-dessus."; el.style.color="var(--muted)"; return; }
+  if(CFG.market && CFG.market.auto===false){ el.innerHTML="Créneaux définis mais <b>suspendus</b> : vous avez ouvert ou fermé le marché à la main. Rendez la main au calendrier pour qu'il reprenne."; el.style.color="#B8860B"; return; }
+  const p=prochaineOuverture(), H=CFG.horaires;
+  const jours=[1,2,3,4,5,6,0].filter(j=>H.jours.indexOf(j)>=0).map(j=>JOURS_COURTS[j].slice(0,3)).join(", ");
+  const plage=`${jours} · ${String(H.debut).replace(":"," h ")} – ${String(H.fin).replace(":"," h ")}`;
+  el.innerHTML = (dansCreneau() ? "Le marché est <b>ouvert</b> par le calendrier." : (p?`Prochaine ouverture <b>${p.libelle}</b>.`:"Aucune ouverture programmée."))
+    + ` <span style="opacity:.75">— ${plage}</span>`;
+  el.style.color="var(--muted)";
+}
+async function profSaveCal(){
+  const jours=[...document.querySelectorAll('[data-caljour].on')].map(b=>parseInt(b.dataset.caljour,10));
+  const deb=$("#calDeb").value||"", fin=$("#calFin").value||"";
+  if($("#calOn").checked){
+    if(!jours.length){ toast("Choisissez au moins un jour.",true); return; }
+    if(!(hhmmMin(fin)>hhmmMin(deb))){ toast("La clôture doit être postérieure à l'ouverture.",true); return; }
+  }
+  CFG.horaires={actif:$("#calOn").checked, jours:jours.length?jours:[1,2,3,4,5], debut:deb||"15:45", fin:fin||"17:30"};
+  if(CFG.horaires.actif) CFG.market.auto=true;
+  await saveCfg(); await appliquerCalendrier(); renderCalState(); renderMState(); renderStatus();
+  const hors = CFG.horaires.actif && (hhmmMin(CFG.horaires.fin)>17*60+30 || hhmmMin(CFG.horaires.debut)<9*60);
+  toast("Créneaux enregistrés."+(hors?" Attention : ils débordent des heures d'Euronext, les cours seront figés sur cette partie.":""), hors);
+}
 function renderCodes(){ const box=$("#codesBox"); if(!box) return;
   if(!codesActifs()){ box.innerHTML=`<p style="font-size:13px;color:#C0392B;margin:0"><b>Aucun code défini.</b> Tout poste peut agir sur n'importe quel portefeuille.</p>`; return; }
   const memo=accesMemo();
@@ -1426,8 +1597,19 @@ function renderCodes(){ const box=$("#codesBox"); if(!box) return;
       <span style="font-size:11px;color:var(--muted);min-width:78px;text-align:right">${ici?"ce poste ✓":""}</span></div>`; }).join("")+`</div>`;
 }
 async function profGenererCodes(){
-  if(codesActifs() && !confirm("Générer de nouveaux codes ? Les anciens cesseront de fonctionner et chaque équipe devra ressaisir le sien.")) return;
-  CFG.codes=genererCodes(); await saveCfg(); renderCodes(); toast("Codes générés. Distribuez-les à chaque équipe.");
+  const avant=(CFG&&CFG.codes)||{};
+  CFG.codes=genererCodes(true);
+  const nouveaux=Object.keys(CFG.codes).filter(id=>!avant[id]);
+  await saveCfg(); renderCodes();
+  if(!nouveaux.length){ toast("Tous les groupes ont déjà un code ; rien n'a changé."); return; }
+  const noms=nouveaux.map(id=>{ const g=(CFG.groups||[]).find(x=>x.id===id); return g?g.name:id; });
+  toast(`Code créé pour ${noms.join(", ")}. Les codes des autres équipes sont inchangés.`);
+}
+async function profRegenererCodes(){
+  if(!confirm("Remplacer TOUS les codes ?\n\nLes anciens cesseront de fonctionner et chaque équipe devra ressaisir le sien à sa prochaine connexion.")) return;
+  CFG.codes=genererCodes(false);
+  try{ localStorage.removeItem(LS_CLE); }catch(e){}
+  await saveCfg(); renderCodes(); toast("Tous les codes ont été remplacés. Pensez à les redistribuer.");
 }
 async function profDesactiverCodes(){
   if(!confirm("Désactiver les codes ? Tout poste pourra de nouveau agir sur n'importe quel portefeuille.")) return;
@@ -1515,9 +1697,15 @@ document.addEventListener("click", async (e)=>{
   if(e.target.id==="rtAnchor"){ (async()=>{ CFG.realtime={mode:$("#rtMode").value,url:($("#rtUrl").value||"").trim()};
     await anchorToReal(); renderRtState(); renderMState(); buildMarket(); })(); }
   if(e.target.id==="fixBench") profFixBench();
+  if(e.target.id==="benchESGSave") profSaveBenchESG();
   if(e.target.id==="expCmp") exportCompareCSV();
   if(e.target.id==="epsSave") profSaveEps();
+  const cj=e.target.closest("[data-caljour]");
+  if(cj){ cj.classList.toggle("on"); return; }
+  if(e.target.id==="calSave") profSaveCal();
+  if(e.target.id==="calAuto"){ profAuto().then(renderCalState); }
   if(e.target.id==="codesGen") profGenererCodes();
+  if(e.target.id==="codesRegen") profRegenererCodes();
   if(e.target.id==="codesOff") profDesactiverCodes();
   if(e.target.id==="codesForget") profOublierPoste();
   if(e.target.id==="codesPrint") profImprimerCodes();
