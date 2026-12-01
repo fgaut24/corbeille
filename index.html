@@ -179,7 +179,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
 
 <div class="topbar">
   <div class="topbar-inner">
-    <div class="brand"><span class="mark">La <span class="b">Corbeille</span></span><span class="sub" id="sousTitre">Cordée · Paris-Dauphine</span><span class="ver" title="Version du fichier en ligne">v17 · 1 déc.</span></div>
+    <div class="brand"><span class="mark">La <span class="b">Corbeille</span></span><span class="sub" id="sousTitre">Cordée · Paris-Dauphine</span><span class="ver" title="Version du fichier en ligne">v17.1 · 1 déc.</span></div>
     <div class="status"><span id="dot" class="dot off"></span><span id="statusTxt">Chargement…</span></div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-view="trade">Mon portefeuille</button>
@@ -595,7 +595,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
           <button class="btn btn-ghost" id="expJson">Sauvegarde complète (JSON)</button>
         </div>
       </div>
-      <div class="note" style="margin-top:16px"><b>Déroulé conseillé.</b> Réglez les paramètres puis <b>Enregistrer</b> · distribuez le lien (chaque équipe choisit son groupe) · <b>Démarrer</b> · <b>Pause</b> pour commenter · projetez le <b>Classement</b> en fin de séance · pensez à <b>mettre en pause avant de quitter</b> pour figer les cours jusqu'à la prochaine fois.</div>
+      <div class="note" style="margin-top:16px"><b>Déroulé conseillé.</b> Réglez les paramètres puis <b>Enregistrer</b> · distribuez le lien (chaque équipe choisit son groupe) · <b>Démarrer</b> · <b>Pause</b> pour commenter · projetez le <b>Classement</b> en fin de séance. Avec l'ouverture automatique, ne touchez ni à <b>Démarrer</b> ni à <b>Pause</b> : le marché s'ouvre et se ferme seul, et un clic sur l'un des deux suspend le calendrier.</div>
     </div>
   </section>
 </div>
@@ -876,6 +876,24 @@ function construireHisto(j, dep){
           div:j.dividendes||{}, erreurs:j.erreurs||{}, err:null, loading:false };
   SERIES={};
 }
+/* La source livre parfois la dernière séance avec retard. Si un seul jour ouvré manque entre
+   la dernière clôture connue et aujourd'hui, et que les cours en direct donnent une clôture
+   de la veille différente, ce jour est ajouté avec cette clôture. Le relais fera foi dès
+   qu'il fournira la séance. */
+function completerHisto(){
+  if(!HISTO.ok || !REAL.on || !HISTO.jours.length) return false;
+  const auj=jourParis(Date.now()), dernier=HISTO.jours[HISTO.jours.length-1], manquants=[];
+  for(let t=Date.parse(dernier+"T12:00:00Z")+86400000; ; t+=86400000){
+    const j=new Date(t).toISOString().slice(0,10); if(j>=auj) break;
+    const w=new Date(t).getUTCDay(); if(w!==0 && w!==6) manquants.push(j);
+    if(manquants.length>1) return false; }
+  if(manquants.length!==1) return false;
+  const q=REAL.quotes.CAC, g=HISTO.grille.CAC, k=HISTO.jours.length-1;
+  if(!(q && q.prevClose>0 && g && g[k]>0) || Math.abs(q.prevClose-g[k])<0.005) return false;   // jour férié : rien à ajouter
+  HISTO.jours.push(manquants[0]);
+  for(const id in HISTO.grille){ const x=REAL.quotes[id];
+    HISTO.grille[id].push((x && x.prevClose>0) ? x.prevClose : HISTO.grille[id][k]); }
+  HISTO.complete=manquants[0]; SERIES={}; return true; }
 function dernierClose(id){ return (HISTO.ok && HISTO.dernier[id]!=null) ? HISTO.dernier[id] : null; }
 function histoDispo(){ return realOn() && HISTO.ok && HISTO.depuis===debutPartie() && HISTO.jours.length>=1; }
 /* Ancrage : fige les cours réels comme prix de départ de la simulation */
@@ -910,7 +928,7 @@ function defaultCfg(titre){ const groups=[]; for(let i=1;i<=6;i++) groups.push({
   const c={ v:3, budget:10000, feePct:0.20, groups,
     market:{started:false,tickMs:10000,auto:false},
     horaires:{actif:false,jours:[1,2,3,4,5],debut:"15:45",fin:"17:30"}, resetToken:0,
-    realtime:{ mode:"sim", url:"" } };
+    realtime:{ mode:"sim", url:"" }, justifDepuis:0 };
   if(titre) c.titre=titre; return c; }
 function freshPf(id){ return { id, cash:CFG.budget, holdings:{}, txs:[], rt:CFG.resetToken }; }
 function getPf(id){ let pf=PFS[id]; if(!(pf && pf.rt===CFG.resetToken)) pf=freshPf(id);
@@ -1109,6 +1127,7 @@ function exportPortfoliosCSV(){ const t=currentTick();
 function exportOrdresCSV(){
   const rows=[["Groupe","Date","Heure","Sens","Code","Titre","Quantite","Cours (EUR)","Frais (EUR)","Montant net (EUR)","Justification"]];
   let n=0, sans=0;
+  const seuilJ=seuilJustif();
   (CFG.groups||[]).forEach(g=>{ const pf=getPf(g.id);
     (pf.txs||[]).forEach(x=>{
       const d=x.ts?new Date(x.ts):null, p=v=>String(v).padStart(2,"0");
@@ -1116,11 +1135,12 @@ function exportOrdresCSV(){
       const heure=d?`${p(d.getHours())}:${p(d.getMinutes())}`:("t+"+x.tick);
       const net=netTx(x);
       const i=BY_ID[x.instr];
-      if(x.type!=="DIV"){ n++; if(!x.motif) sans++; }
-      rows.push([g.name,date,x.type==="DIV"?"":heure,libType(x),x.instr,i?i.name:"",x.qty,dec(x.price),dec(x.fee||0),dec(net),x.motif||""]);
+      if(x.type!=="DIV"){ n++; if(!x.motif && justifAttendue(x,seuilJ)) sans++; }
+      rows.push([g.name,date,x.type==="DIV"?"":heure,libType(x),x.instr,i?i.name:"",x.qty,dec(x.price),dec(x.fee||0),dec(net),
+        x.motif || (x.type!=="DIV" && !justifAttendue(x,seuilJ) ? "(ordre antérieur à la mise en place des justifications)" : "")]);
     }); });
   if(!n){ toast("Aucune opération à exporter.",true); return; }
-  rows.push([]); rows.push(["Total operations",n,"dont sans justification",sans]);
+  rows.push([]); rows.push(["Total operations",n,"dont sans justification alors qu'elle etait demandee",sans]);
   dlFile(`carnets-ordres_${stamp()}.csv`,csvRows(rows),"text/csv");
   toast(`${n} opération(s) exportée(s)${sans?`, dont ${sans} sans justification`:""}.`);
 }
@@ -1276,18 +1296,35 @@ function txTime(x){ if(x&&x.ts){ const d=new Date(x.ts), p=n=>String(n).padStart
 function libType(x){ return x.type==="BUY" ? "Achat" : x.type==="DIV" ? "Dividende" : "Vente"; }
 function clsType(x){ return x.type==="BUY" ? "b-etf" : x.type==="DIV" ? "b-pea" : "b-oblig"; }
 function netTx(x){ return x.type==="BUY" ? -(x.qty*x.price+(x.fee||0)) : x.type==="DIV" ? x.qty*x.price : (x.qty*x.price-(x.fee||0)); }
+/* La justification n'est demandée que depuis la version 12. Un ordre plus ancien n'est pas
+   « non justifié » : il est antérieur à la règle, et n'entre pas dans le décompte.
+   Le seuil est la date du premier ordre justifié de la partie, ou celle que l'enseignant
+   a fait enregistrer (justifDepuis), la plus ancienne des deux. */
+function seuilJustif(){ let s=Infinity;
+  for(const id in PFS){ ((PFS[id]&&PFS[id].txs)||[]).forEach(x=>{ if(x.type!=="DIV" && x.motif && x.ts && x.ts<s) s=x.ts; }); }
+  if(CFG && typeof CFG.justifDepuis==="number") s=Math.min(s, CFG.justifDepuis);
+  return s; }
+function justifAttendue(x, seuil){ return x.type!=="DIV" && !!x.ts && x.ts>=seuil; }
+function bilanJustif(pf){ const seuil=seuilJustif(), od=ordres(pf), dus=od.filter(x=>justifAttendue(x,seuil)),
+        sans=dus.filter(x=>!x.motif).length, tous=dus.length===od.length;
+  let txt="";
+  if(dus.length) txt = sans ? `${sans} sans justification`+(tous?"":` sur ${dus.length} depuis leur mise en place`)
+                            : "toutes justifiées"+(tous?"":" depuis la mise en place des justifications");
+  else if(od.length) txt="antérieures à la mise en place des justifications";
+  return { seuil, sans, txt }; }
+function celluleMotif(x, seuil){ return x.motif ? echap(x.motif) : (justifAttendue(x,seuil) ? "— non justifié" : "— antérieur aux justifications"); }
 /* Opérations de la plus récente à la plus ancienne (les dividendes à leur date de détachement). */
 function txsRecentes(pf){ return (pf.txs||[]).map((x,k)=>({x,k})).sort((a,b)=>(tsTx(b.x)-tsTx(a.x)) || (b.k-a.k)).map(o=>o.x); }
 function renderTx(){ const pf=getPf(MY), od=ordres(pf), cm=$("#txCount"), tb=$("#txBody");
-  const sans=od.filter(x=>!x.motif).length;
-  cm.textContent=od.length+(od.length>1?" opérations":" opération")+(od.length ? (sans ? ` · ${sans} sans justification` : " · toutes justifiées") : "");
+  const bj=bilanJustif(pf);
+  cm.textContent=od.length+(od.length>1?" opérations":" opération")+(bj.txt ? " · "+bj.txt : "");
   if(!pf.txs.length){ tb.innerHTML=`<tr><td colspan="8" class="empty">Aucune opération pour l'instant.</td></tr>`; return; }
   tb.innerHTML=txsRecentes(pf).map(x=>{ const net=netTx(x);
     return `<tr><td class="l mono">${txTime(x)}</td><td class="l"><span class="badge ${clsType(x)}">${libType(x)}</span></td>
       <td class="l"><span class="tk">${x.instr}</span> ${BY_ID[x.instr]?BY_ID[x.instr].name:""}</td>
       <td class="mono">${x.qty}</td><td class="px">${pxf.format(x.price)} €</td><td class="mono">${eur2.format(x.fee||0)}</td>
       <td class="mono ${net>=0?'up':'dn'}">${net>=0?"+":""}${eur2.format(net)}</td>
-      <td class="l" style="max-width:260px;font-size:12.5px;${x.motif?"":"color:var(--muted)"}">${x.motif?echap(x.motif):"— non justifié"}</td></tr>`; }).join(""); }
+      <td class="l" style="max-width:260px;font-size:12.5px;${x.motif?"":"color:var(--muted)"}">${celluleMotif(x,bj.seuil)}</td></tr>`; }).join(""); }
 function echap(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
 function drawSpark(){ const c=$("#spark"); if(!c) return; const ctx=c.getContext("2d"); const dpr=window.devicePixelRatio||1,W=200,H=40;
@@ -1636,8 +1673,9 @@ function renderHistoState(){ const el=$("#histoState"); if(!el) return;
   if(!HISTO.ok || HISTO.depuis!==dep){ el.textContent = HISTO.err
       ? "Historique indisponible ("+HISTO.err+") : les courbes restent approximatives et aucun dividende n'est versé. Le relais doit être en version 17."
       : "Historique en cours de chargement…"; return; }
-  const nd=Object.keys(HISTO.div).reduce((t,id)=>t+HISTO.div[id].filter(d=>d.date>dep).length,0);
-  el.textContent=`Historique : ${HISTO.jours.length} séance${HISTO.jours.length>1?"s":""} depuis le ${jourFr(dep)}, ${nd} détachement${nd>1?"s":""} de dividende.`; }
+  const nd=Object.keys(HISTO.div).reduce((t,id)=>t+((BY_ID[id] && !BY_ID[id].retire) ? HISTO.div[id].filter(d=>d.date>dep).length : 0),0);
+  el.textContent=`Historique : ${HISTO.jours.length} séance${HISTO.jours.length>1?"s":""} depuis le ${jourFr(dep)}, ${nd} détachement${nd>1?"s":""} de dividende.`
+    + (HISTO.complete ? ` La séance du ${jourFr(HISTO.complete)}, pas encore livrée par la source, est reprise des cours en direct.` : ""); }
 function renderRtState(){ renderHistoState(); const el=$("#rtState"); if(!el) return;
   const rt=CFG.realtime||{mode:"sim"};
   if(rt.mode!=="live"){ el.textContent="Cours simulés — les mouvements sont générés par l'outil."; el.style.color="var(--muted)"; return; }
@@ -1840,16 +1878,16 @@ function renderProfGroupDetail(){ const box=$("#pgDetail"); if(!box||!PROF_GROUP
 function journalOrdres(pf){
   const txs=txsRecentes(pf);
   if(!txs.length) return "";
-  const od=ordres(pf), sans=od.filter(x=>!x.motif).length;
+  const od=ordres(pf), bj=bilanJustif(pf);
   const lignes=txs.map(x=>`<tr>
     <td class="l mono">${txTime(x)}</td>
     <td class="l"><span class="badge ${clsType(x)}">${libType(x)}</span></td>
     <td class="l"><span class="tk">${x.instr}</span></td>
     <td class="mono">${x.qty}</td>
     <td class="px">${pxf.format(x.price)} €</td>
-    <td class="l" style="font-size:12.5px;${x.motif?"":"color:var(--muted)"}">${x.motif?echap(x.motif):"— non justifié"}</td></tr>`).join("");
+    <td class="l" style="font-size:12.5px;${x.motif?"":"color:var(--muted)"}">${celluleMotif(x,bj.seuil)}</td></tr>`).join("");
   return `<h3 style="font-family:var(--disp);font-size:14px;color:var(--ink);margin:18px 0 4px">Journal des ordres et justifications</h3>
-    <p style="font-size:12px;color:var(--muted);margin:0 0 8px">${od.length} opération${od.length>1?"s":""}${od.length ? (sans?` · <b>${sans} sans justification</b>`:" · toutes justifiées") : ""}.</p>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 8px">${od.length} opération${od.length>1?"s":""}${bj.txt ? " · "+(bj.sans?`<b>${bj.txt}</b>`:bj.txt) : ""}.</p>
     <div class="scroll"><table><thead><tr><th class="l">Date et heure</th><th class="l">Opération</th><th class="l">Titre</th><th>Qté</th><th>Cours</th><th class="l">Pourquoi cet ordre</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
 }
 function drawGroupChart(gid){
@@ -1898,7 +1936,7 @@ async function profSave(discret){
   } else if(!discret) toast("Configuration enregistrée.");
   renderMState(); renderRtState(); renderProfGroups(); renderCodes(); renderTitre();
   if(modeReel()){ fetchReal(true).then(()=>{ renderRtState(); renderSource(); buildMarket(); });
-    if(HISTO.depuis!==debutPartie()) fetchHisto(true).then(ok=>{ renderRtState(); renderDividendes(); if(ok) appliquerDividendes(); }); }
+    if(HISTO.depuis!==debutPartie()) fetchHisto(true).then(ok=>{ if(ok) completerHisto(); renderRtState(); renderDividendes(); if(ok) appliquerDividendes(); }); }
   return true; }
 /* ----- Réglage des créneaux d'ouverture ----- */
 function fillCal(){
@@ -2037,7 +2075,9 @@ function ecouterSecretsProf(){
    de ce que la v16 y rangeait (code enseignant, codes des groupes, référence ESG). */
 async function nettoyerCfg(){
   if(!CFG) return;
-  const aNettoyer = CFG.teacherPin!==undefined || CFG.codes!==undefined || (CFG.market && CFG.market.benchESG!==undefined);
+  const sansSeuil = typeof CFG.justifDepuis!=="number";
+  if(sansSeuil){ const s=seuilJustif(); CFG.justifDepuis = isFinite(s) ? s : Date.now(); }
+  const aNettoyer = sansSeuil || CFG.teacherPin!==undefined || CFG.codes!==undefined || (CFG.market && CFG.market.benchESG!==undefined);
   if(!aNettoyer) return;
   const c=CFG.codes||{};
   if(!CFG.proteges && Object.keys(c).length){ CFG.proteges={}; for(const g in c) CFG.proteges[g]=true; }
@@ -2082,6 +2122,7 @@ function renderDividendes(){
       const etat = !divPlausible(id,d) ? "écarté : montant incohérent, à vérifier"
         : attente ? `${attente} versement${attente>1?"s":""} en attente`
         : servis ? "versé" : "aucun groupe ne détenait le titre";
+      if(BY_ID[id].retire && !servis && !attente) return;       // titre retiré que personne ne détenait : aucune trace
       lignes.push({id, d, servis, total, etat}); }); }
   lignes.sort((a,b)=> a.d.date<b.d.date ? 1 : -1);
   body.innerHTML = lignes.length ? lignes.map(l=>`<tr>
@@ -2236,7 +2277,7 @@ document.addEventListener("click", async (e)=>{
   if(e.target.id==="invNew") nouvelleInvitation();
   const inv=e.target.closest("[data-invdel]"); if(inv){ supprimerInvitation(inv.dataset.invdel); return; }
   if(e.target.id==="histoMaj"){ (async()=>{ const b=e.target; b.disabled=true; const ok=await fetchHisto(true);
-    b.disabled=false; renderRtState(); if(ok){ await appliquerDividendes(); } renderDividendes();
+    b.disabled=false; if(ok) completerHisto(); renderRtState(); if(ok){ await appliquerDividendes(); } renderDividendes();
     toast(ok ? "Historique et dividendes à jour." : "Historique indisponible : "+(HISTO.err||"relais injoignable"), !ok); })(); }
   if(e.target.id==="mStart") profStart();
   if(e.target.id==="mPause") profPause();
@@ -2302,11 +2343,11 @@ function start(){ switchView("trade"); renderPicker(); liveTick();
   reprendreV16();
   // Cours réels : première récupération puis rafraîchissement toutes les 2 minutes
   const pollReal=()=>{ if(modeReel() && CFG.realtime.url){
-      fetchReal(false).then(ok=>{ if(ok && CURVIEW==="trade" && MY) drawAllSparks(); renderRtState(); renderSource(); }); } };
+      fetchReal(false).then(ok=>{ if(ok) completerHisto(); if(ok && CURVIEW==="trade" && MY) drawAllSparks(); renderRtState(); renderSource(); }); } };
   pollReal(); setInterval(pollReal,120000);
   // Historique (clôtures et dividendes) : au démarrage, puis toutes les 3 heures
   const pollHisto=()=>{ if(modeReel() && CFG.realtime.url){
-      fetchHisto(false).then(ok=>{ renderRtState(); if(ok){ appliquerDividendes(); liveTick(); } }); } };
+      fetchHisto(false).then(ok=>{ if(ok) completerHisto(); renderRtState(); if(ok){ appliquerDividendes(); liveTick(); } }); } };
   pollHisto(); setInterval(pollHisto,3*3600000); }
 
 boot();
