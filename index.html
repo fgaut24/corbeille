@@ -6,6 +6,8 @@
        → cours identiques sur tous les postes.
      • Synchronisation temps réel via Firebase Realtime Database.
      • Si Firebase n'est pas configuré : mode local mono-poste (démonstration).
+     • v17 : parties séparées (?p=…), codes vérifiés par la base, dividendes,
+       courbes fondées sur les clôtures réelles. Règles : regles-firebase-v17.json.
      ÉTAPE D'INSTALLATION : renseignez le bloc FB_CONFIG ci-dessous
      (voir le guide d'installation fourni).
      ===================================================================== -->
@@ -56,6 +58,7 @@ body{font-family:var(--body); color:var(--slate); background:var(--paper); -webk
 
 .banner{font-size:12.5px; padding:7px 18px; text-align:center}
 .banner.local{background:var(--gold-soft); border-bottom:1px solid #e7d49a; color:#5e4a14}
+.banner.alerte{background:#FBE9E7; border-bottom:1px solid #e9b4ab; color:#8a2a1c; font-weight:600}
 .banner.ok{background:var(--gain-bg); border-bottom:1px solid #bfe3cd; color:#0f5b39}
 
 .wrap{max-width:1180px; margin:0 auto; padding:22px 18px 70px}
@@ -176,7 +179,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
 
 <div class="topbar">
   <div class="topbar-inner">
-    <div class="brand"><span class="mark">La <span class="b">Corbeille</span></span><span class="sub">Cordée · Paris-Dauphine</span><span class="ver" title="Version du fichier en ligne">v16 · 30 nov.</span></div>
+    <div class="brand"><span class="mark">La <span class="b">Corbeille</span></span><span class="sub" id="sousTitre">Cordée · Paris-Dauphine</span><span class="ver" title="Version du fichier en ligne">v17 · 1 déc.</span></div>
     <div class="status"><span id="dot" class="dot off"></span><span id="statusTxt">Chargement…</span></div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-view="trade">Mon portefeuille</button>
@@ -189,8 +192,39 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
 
 <div class="tape"><div class="tape-track" id="tape"></div></div>
 <div id="banner" class="banner local" style="display:none"></div>
+<div id="srcBanner" class="banner alerte" style="display:none" role="alert"></div>
 
 <div class="wrap">
+
+  <!-- ============ CRÉATION D'UNE PARTIE ============ -->
+  <section class="view" id="view-creer">
+    <div class="gate" style="max-width:560px;text-align:left">
+      <div class="card pad">
+        <p class="eyebrow" id="crEyebrow">Nouvelle partie</p>
+        <h1 class="page" style="font-size:20px" id="crTitre">Créer une partie pour ma classe</h1>
+        <p class="lede" id="crLede" style="margin:0 0 16px">Chaque partie a ses groupes, ses portefeuilles et son classement. Vos élèves y accèdent par un lien qui lui est propre.</p>
+        <div class="field"><label for="crNom">Nom affiché dans l'en-tête</label>
+          <input id="crNom" type="text" maxlength="60" autocomplete="off" placeholder="Lycée … · Première B"></div>
+        <div class="field" id="crInvitBox"><label for="crInvit">Code d'invitation</label>
+          <input id="crInvit" type="text" maxlength="12" autocomplete="off" style="text-transform:uppercase;letter-spacing:2px">
+          <div class="hint">Il vous a été remis par l'enseignant qui administre cet outil.</div></div>
+        <div class="field"><label for="crCode">Votre code enseignant</label>
+          <input id="crCode" type="text" maxlength="40" autocomplete="off">
+          <div class="hint">Six caractères au moins. Lui seul ouvre le panneau de réglages : notez-le, personne ne peut vous le renvoyer.</div></div>
+        <button class="btn btn-ink" id="crOk" style="width:100%">Créer la partie</button>
+        <div id="crFait" class="note" style="display:none;margin-top:16px"></div>
+      </div>
+    </div>
+  </section>
+  <section class="view" id="view-absente">
+    <div class="gate" style="max-width:560px;text-align:left">
+      <div class="card pad">
+        <p class="eyebrow">Lien incomplet</p>
+        <h1 class="page" style="font-size:20px">Cette partie n'existe pas</h1>
+        <p class="lede" style="margin:0">Vérifiez le lien remis par votre professeur : il se termine par <span class="mono">?p=</span> suivi de huit caractères.</p>
+      </div>
+    </div>
+  </section>
 
   <!-- ============ PORTEFEUILLE ============ -->
   <section class="view active" id="view-trade">
@@ -246,7 +280,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
         <div class="tablehead"><h2>Carnet d'ordres</h2><span class="pos" id="txCount">0 opération</span></div>
         <div class="scroll">
           <table>
-            <thead><tr><th class="l">Heure de l'ordre</th><th class="l">Achat ou vente</th><th class="l">Valeur</th><th>Quantité</th><th>Cours payé</th><th>Frais</th><th>Effet sur mes liquidités</th><th class="l">Pourquoi cet ordre</th></tr></thead>
+            <thead><tr><th class="l">Date et heure</th><th class="l">Opération</th><th class="l">Valeur</th><th>Quantité</th><th>Cours payé</th><th>Frais</th><th>Effet sur mes liquidités</th><th class="l">Pourquoi cet ordre</th></tr></thead>
             <tbody id="txBody"><tr><td colspan="8" class="empty">Aucune opération pour l'instant.</td></tr></tbody>
           </table>
         </div>
@@ -317,7 +351,8 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
       <p><b>Le PER</b> (cours / bénéfice par action) indique combien d'années de bénéfices l'on paie en achetant l'action. Un PER de 15 signifie que l'action vaut 15 fois le bénéfice annuel. Élevé = le marché attend une forte croissance ; faible = défiance… ou bonne affaire.</p>
       <p><b>Le rendement du dividende</b> (dividende / cours) mesure le revenu versé chaque année. Les entreprises matures (TotalEnergies, Orange) versent davantage que celles en forte croissance.</p>
       <p><b>La croissance du chiffre d'affaires et la marge</b> disent si l'entreprise se développe et gagne de l'argent. À chercher dans les publications trimestrielles (voir Ressources).</p>
-      <p style="color:var(--muted)"><i>En classe :</i> avant d'acheter, dites en une phrase pourquoi cette entreprise devrait progresser.</p>
+      <p><b>Dans cet outil</b>, les dividendes sont versés : si vous détenez une action la veille du détachement, le montant est ajouté à vos liquidités et inscrit dans votre carnet d'ordres. Le jour du détachement, le cours de l'action baisse à peu près du montant versé — observez-le.</p>
+    <p style="color:var(--muted)"><i>En classe :</i> avant d'acheter, dites en une phrase pourquoi cette entreprise devrait progresser.</p>
     </details>
     <details class="peda"><summary>2. L'analyse technique — que dit le graphique ?</summary>
       <p>Elle ignore l'entreprise et n'étudie que l'évolution du cours, en supposant que les tendances se prolongent. La colonne « Évolution » du marché en donne un aperçu.</p>
@@ -372,12 +407,22 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
         <p class="lede" style="margin:0 auto 16px">Entrez le code pour piloter le marché.</p>
         <div class="field"><input id="pinIn" type="password" inputmode="numeric" placeholder="Code enseignant" style="text-align:center"></div>
         <button class="btn btn-ink" id="pinBtn" style="width:100%">Déverrouiller</button>
+        <p class="hint" id="gateHint" style="font-size:12px;color:var(--muted);margin:10px 0 0;text-align:center"></p>
       </div>
     </div>
     <div id="profPanel" style="display:none">
       <p class="eyebrow">Pilotage</p>
       <h1 class="page">Panneau enseignant</h1>
       <p class="lede">Vous contrôlez le marché pour tous les postes connectés. Les changements se propagent automatiquement.</p>
+      <details class="peda" id="notice" style="margin-bottom:16px">
+        <summary>Notice de l'enseignant — à lire avant la première séance</summary>
+        <p><b>Avant la séance.</b> Réglez le nombre de groupes et leurs noms, puis « Enregistrer la configuration ». Générez les codes d'accès et imprimez la fiche à découper : une vignette par équipe. Choisissez la source des cours — simulés pour une séance d'essai, réels pour une partie longue — puis « Démarrer » : c'est à cet instant que le budget de départ et la référence du marché sont figés.</p>
+        <p><b>Pendant la séance.</b> Chaque équipe ouvre le lien, choisit son groupe et saisit son code une fois ; le poste s'en souvient. Un ordre n'est exécuté qu'après la fenêtre de confirmation, où l'équipe écrit pourquoi elle achète ou vend. « Mettre en pause » fige les ordres pour commenter ; l'onglet Classement se projette en fin de séance.</p>
+        <p><b>Entre les séances.</b> Avec les créneaux automatiques, le marché s'ouvre et se ferme seul aux jours et heures choisis. Hors créneau, les élèves consultent leur portefeuille sans pouvoir passer d'ordre.</p>
+        <p><b>Trois pièges.</b> Un clic sur « Démarrer » ou « Mettre en pause » suspend le calendrier : « Rendre la main au calendrier » le rétablit. « Réinitialiser tous les portefeuilles » efface les positions de toutes les équipes, sans retour possible : exportez d'abord la sauvegarde. Si le bandeau rouge « Cours non actualisés » apparaît, la source des cotations ne répond plus : les ordres sont suspendus jusqu'à son retour, rien n'est perdu.</p>
+        <p><b>Ce que l'outil ne fait pas.</b> Les cours réels sont différés d'environ quinze minutes. Les ordres sont servis au cours affiché, sans carnet d'ordres ni contrainte de liquidité. Les codes empêchent une équipe d'agir sur le portefeuille d'une autre ; ils ne remplacent pas votre regard sur la salle.</p>
+        <p style="margin-bottom:0"><b>Pour évaluer.</b> « Carnets d'ordres et justifications (CSV) » exporte, équipe par équipe, chaque décision datée avec son motif : c'est le raisonnement que l'on note, plus que le résultat.</p>
+      </details>
       <div class="grid2">
         <div class="card pad">
           <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 14px;font-size:16px">Marché</h2>
@@ -418,12 +463,14 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
           <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 14px;font-size:16px">Règles du jeu</h2>
           <div class="field"><label for="budgetIn">Budget initial par groupe (€)</label><input id="budgetIn" type="number" min="0" step="500" value="10000"><div class="hint">Appliqué lors d'une réinitialisation des portefeuilles.</div></div>
           <div class="field"><label for="feeIn">Frais de courtage par opération (%)</label><input id="feeIn" type="number" min="0" max="5" step="0.05" value="0.20"><div class="hint">Mettez 0 pour des transactions sans frais.</div></div>
-          <div class="field"><label for="pinSet">Code enseignant</label>
+          <div class="field"><label for="titreIn">Nom affiché dans l'en-tête</label><input id="titreIn" type="text" maxlength="60" autocomplete="off"><div class="hint">Établissement, classe ou dispositif.</div></div>
+          <div class="field"><label for="debutIn">Date d'ouverture de la partie</label><input id="debutIn" type="date"><div class="hint">Point de départ des courbes et des dividendes : seuls les détachements postérieurs à cette date sont versés.</div></div>
+          <div class="field"><label for="pinSet">Nouveau code enseignant</label>
             <div style="display:flex;gap:8px;align-items:center">
-              <input id="pinSet" type="password" autocomplete="off" value="1234" style="flex:1">
+              <input id="pinSet" type="password" autocomplete="new-password" value="" placeholder="laisser vide pour le conserver" style="flex:1">
               <button type="button" class="btn btn-ghost" id="pinShow">Afficher</button>
             </div>
-            <div class="hint">Masqué par défaut : le panneau est parfois projeté au tableau.</div></div>
+            <div class="hint">Six caractères au moins. Le code en vigueur n'est affiché nulle part : il n'est lisible depuis aucun poste.</div></div>
         </div>
       </div>
 
@@ -442,6 +489,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
           <button class="btn btn-gold" id="rtAnchor">Partir des cours réels</button>
         </div>
         <p class="hint" style="font-size:12px;margin-top:10px" id="rtState">—</p>
+        <p class="hint" style="font-size:12px;margin:4px 0 0;color:var(--muted)" id="histoState"></p>
       </div>
 
       <div class="card pad" style="margin-top:16px">
@@ -450,13 +498,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
         <div class="scroll"><table id="cmpTable">
           <thead><tr><th class="l">Groupe</th><th>Valeur<br>totale</th><th>Performance<br>du groupe</th><th>Marché<br>(ETF CAC 40)</th><th>Écart<br>au marché</th><th>Lignes</th><th>Opé-<br>rations</th><th>Voir</th></tr></thead>
           <tbody id="cmpBody"></tbody></table></div>
-        <div class="field" style="max-width:420px;margin:14px 0 0">
-          <label for="benchESGIn">Cours de l'ETF CAC 40 ESG au lancement de la partie (€)</label>
-          <input id="benchESGIn" type="text" inputmode="decimal" placeholder="laisser vide pour masquer cette référence">
-          <div class="hint">Tant que ce cours n'est pas renseigné, la comparaison au CAC 40 ESG n'apparaît pas : elle serait calculée sur une période plus courte que celle des portefeuilles, et donc fausse.</div>
-        </div>
         <div class="ctrlrow" style="margin:10px 0 0">
-          <button class="btn btn-gold" id="benchESGSave">Enregistrer la référence ESG</button>
           <button class="btn btn-ghost" id="fixBench">Figer la référence du marché maintenant</button>
           <button class="btn btn-ghost" id="expCmp">Exporter ce tableau (CSV)</button>
         </div>
@@ -471,6 +513,17 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
       </div>
 
       <div class="card pad" style="margin-top:16px">
+        <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 6px;font-size:16px">Dividendes détachés depuis l'ouverture</h2>
+        <p class="hint" style="font-size:12px;color:var(--muted);margin:0 0 12px" id="divNote">—</p>
+        <div class="scroll"><table>
+          <thead><tr><th class="l">Titre</th><th class="l">Détachement</th><th>Montant<br>par action</th><th>Groupes<br>servis</th><th>Total<br>versé</th><th class="l">État</th></tr></thead>
+          <tbody id="divBody"></tbody></table></div>
+        <div class="ctrlrow" style="margin:10px 0 0">
+          <button class="btn btn-ghost" id="histoMaj">Actualiser l'historique et les dividendes</button>
+        </div>
+      </div>
+
+      <div class="card pad" style="margin-top:16px">
         <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 6px;font-size:16px">Détail d'un groupe</h2>
         <p class="hint" style="font-size:12px;color:var(--muted);margin:0 0 12px">Consultez le portefeuille de chaque équipe en temps réel, sans passer par l'export.</p>
         <div class="chips" id="pgChips" style="margin-bottom:14px"></div>
@@ -480,7 +533,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
       <div class="card pad" style="margin-top:16px">
         <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 14px;font-size:16px">Groupes</h2>
         <div class="field" style="max-width:240px"><label for="nbGroups">Nombre de groupes d'élèves</label>
-          <select id="nbGroups"><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+          <select id="nbGroups"></select></div>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0 0 12px;cursor:pointer">
           <input type="checkbox" id="guestOn"> Ajouter un groupe <b>Invité</b> (démonstration, hors classement)</label>
         <div id="groupNames" class="grid2" style="gap:10px"></div>
@@ -488,7 +541,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
 
       <div class="card pad" style="margin-top:16px">
         <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 6px;font-size:16px">Codes d'accès des groupes</h2>
-        <p class="hint" style="font-size:12px;color:var(--muted);margin:0 0 12px">Sans code, n'importe quel poste peut passer des ordres au nom de n'importe quelle équipe. Avec un code, chaque groupe le saisit une seule fois : le poste s'en souvient ensuite. Le groupe Invité reste libre.</p>
+        <p class="hint" style="font-size:12px;color:var(--muted);margin:0 0 12px">Sans code, n'importe quel poste peut passer des ordres au nom de n'importe quelle équipe. Avec un code, chaque groupe le saisit une seule fois : le poste s'en souvient ensuite. Les codes sont vérifiés par la base elle-même : ils ne sont lisibles depuis aucun poste élève. Le groupe Invité reste libre.</p>
         <div id="codesBox" style="margin-bottom:12px">—</div>
         <div class="ctrlrow" style="margin:0">
           <button class="btn btn-gold" id="codesGen">Générer les codes manquants</button>
@@ -496,6 +549,25 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
           <button class="btn btn-ghost" id="codesRegen">Tout régénérer</button>
           <button class="btn btn-ghost" id="codesOff">Désactiver les codes</button>
           <button class="btn btn-ghost" id="codesForget">Oublier les groupes mémorisés sur ce poste</button>
+        </div>
+      </div>
+
+      <div class="card pad" style="margin-top:16px">
+        <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 6px;font-size:16px">Sécurité de la base</h2>
+        <p class="hint" style="font-size:12px;color:var(--muted);margin:0 0 12px">Ce contrôle se connecte à la base comme le ferait un poste inconnu et tente six opérations interdites. Chacune doit être refusée. À lancer après toute mise à jour de l'outil ou des règles.</p>
+        <div id="secuBox" style="margin-bottom:12px"></div>
+        <div class="ctrlrow" style="margin:0">
+          <button class="btn btn-gold" id="secuTest">Vérifier la sécurité</button>
+          <button class="btn btn-ghost" id="profQuit">Quitter le mode enseignant sur ce poste</button>
+        </div>
+      </div>
+
+      <div class="card pad" style="margin-top:16px;display:none" id="partiesCard">
+        <h2 style="font-family:var(--disp);color:var(--ink);margin:0 0 6px;font-size:16px">Parties des collègues</h2>
+        <p class="hint" style="font-size:12px;color:var(--muted);margin:0 0 12px">Un collègue crée sa propre partie — ses groupes, ses codes, son classement — avec un code d'invitation que vous lui remettez. Vous ne voyez ni ses codes ni ses réglages ; il ne voit pas les vôtres. Supprimer une invitation empêche toute nouvelle création avec ce code, sans toucher aux parties déjà créées.</p>
+        <div id="partiesBox"></div>
+        <div class="ctrlrow" style="margin:12px 0 0">
+          <button class="btn btn-gold" id="invNew">Créer un code d'invitation</button>
         </div>
       </div>
 
@@ -563,7 +635,7 @@ const FB_ON = Object.values(FB_CONFIG).every(v => v && v.indexOf("À_REMPLIR") =
 /* =====================================================================
    1. COUCHE DE DONNÉES (Firebase Realtime DB, repli mémoire)
    ===================================================================== */
-let FBDB = null, FBM = null;
+let FBDB = null, FBM = null, UID = null;
 const FB_BASE = "https://www.gstatic.com/firebasejs/10.12.5/";
 let DB_ERR = null;   // message d'erreur lisible si la connexion échoue
 async function dbConnect(){
@@ -592,12 +664,58 @@ async function dbConnect(){
       return false;
     }
 
+    UID = auth.currentUser ? auth.currentUser.uid : null;
     FBDB = dbMod.getDatabase(app);
     return true;
   }catch(e){ DB_ERR="Chargement de Firebase impossible."; console.error("Firebase:", e); return false; }
 }
-function dbListen(path, cb){ if(FBDB) FBM.onValue(FBM.ref(FBDB, path), s => cb(s.val())); }
-async function dbSet(path, val){ if(FBDB){ try{ await FBM.set(FBM.ref(FBDB, path), val); }catch(e){ console.error("set", e); } } }
+/* Mode local (Firebase absent ou injoignable) : un arbre en mémoire, mêmes fonctions. */
+const LOCAL = { arbre:{}, ecoutes:[] };
+function copie(v){ return (v===null || v===undefined) ? null : JSON.parse(JSON.stringify(v)); }
+function locLire(path){ let n=LOCAL.arbre;
+  for(const k of path.split("/")){ if(n===null || typeof n!=="object") return null; n=n[k]; if(n===undefined) return null; }
+  return n; }
+function locEcrire(path, val){ const ks=path.split("/"); let n=LOCAL.arbre;
+  for(let i=0;i<ks.length-1;i++){ if(typeof n[ks[i]]!=="object" || n[ks[i]]===null) n[ks[i]]={}; n=n[ks[i]]; }
+  if(val===null || val===undefined) delete n[ks[ks.length-1]]; else n[ks[ks.length-1]]=copie(val);
+  LOCAL.ecoutes.forEach(e=>{ if(path===e.path || path.startsWith(e.path+"/") || e.path.startsWith(path+"/")){
+    setTimeout(()=>e.cb(copie(locLire(e.path))),0); } }); }
+
+/* Les trois accès à la base. Une écriture renvoie true si la base l'a acceptée,
+   false si elle l'a refusée : plus aucune écriture n'échoue en silence. */
+function dbListen(path, cb, surRefus){
+  if(!FBDB){ LOCAL.ecoutes.push({path,cb}); setTimeout(()=>cb(copie(locLire(path))),0); return; }
+  FBM.onValue(FBM.ref(FBDB, path), s => cb(s.val()), e => { if(surRefus) surRefus(e); }); }
+async function dbSet(path, val){
+  if(!FBDB){ locEcrire(path, val); return true; }
+  try{ await FBM.set(FBM.ref(FBDB, path), val); return true; }
+  catch(e){ console.warn("Écriture refusée :", path); return false; } }
+async function dbGet(path){
+  if(!FBDB) return { ok:true, val:copie(locLire(path)) };
+  try{ const s=await FBM.get(FBM.ref(FBDB, path)); return { ok:true, val:s.val() }; }
+  catch(e){ return { ok:false, val:null }; } }
+
+/* ---- Parties ----
+   La partie d'origine vit à la racine de la base. Celle d'un collègue vit sous
+   parties/<identifiant> et s'ouvre par le lien …/?p=<identifiant>.
+   Les codes ne sont jamais dans la configuration publique : ils sont sous /secrets,
+   illisibles pour un poste élève, et c'est la base qui compare le code saisi. */
+const PARAMS = new URLSearchParams(location.search);
+const PID = (()=>{ const p=(PARAMS.get("p")||"").toLowerCase(); return /^[a-z0-9]{4,24}$/.test(p) ? p : ""; })();
+const SID = PID || "_";
+function chemin(sub){ return PID ? "parties/"+PID+"/"+sub : sub; }
+const CH_SECRETS = "secrets/"+SID;
+function chAcces(){ return "acces/"+SID+"/"+(UID||"local"); }
+/* Présente un code à la base : "prof" pour l'enseignant, "g" pour un groupe.
+   Vrai si la base l'a reconnu ; le poste détient alors le droit correspondant. */
+async function revendiquer(sorte, gid, code){
+  const cible = sorte==="prof" ? chAcces()+"/prof" : chAcces()+"/g/"+gid;
+  if(FBDB) return dbSet(cible, String(code));
+  const attendu = locLire(sorte==="prof" ? CH_SECRETS+"/prof" : CH_SECRETS+"/codes/"+gid);
+  if(attendu!==null && String(attendu)===String(code)){ locEcrire(cible, String(code)); return true; }
+  return false; }
+function aleatoire(n, alphabet){ const a=new Uint32Array(n); crypto.getRandomValues(a);
+  let r=""; for(let i=0;i<n;i++) r+=alphabet[a[i]%alphabet.length]; return r; }
 
 /* =====================================================================
    2. UNIVERS D'INVESTISSEMENT  (CAC 40 + ETF PEA + obligations PEA)
@@ -627,8 +745,7 @@ const STOCKS = [
 ];
 // ETF actions éligibles PEA  [id, nom, cours, profil, synthétique]
 const ETFS = [
-  ["CAC","ETF CAC 40",83.51,"etf",false], ["E40","ETF CAC 40 ESG",12.51,"etf",false],
-  ["MSE","ETF Euro Stoxx 50",72.58,"etf",false],
+  ["CAC","ETF CAC 40",83.51,"etf",false], ["MSE","ETF Euro Stoxx 50",72.58,"etf",false],
   ["CEU","ETF MSCI Europe",442.7,"etf",false], ["PE500","ETF S&P 500 (PEA)",54.95,"etf",true],
   ["CW8","ETF MSCI World (PEA)",689.94,"etf",true], ["ANX","ETF Nasdaq 100 (PEA)",80.0,"etfx",true],
   ["PAEEM","ETF MSCI Émergents (PEA)",36.745,"etfx",true], ["PMEH","ETF Immobilier Europe (PEA)",12.56,"reit",false]
@@ -637,10 +754,16 @@ const ETFS = [
 const BONDS = [
   ["OBLI","Amundi PEA Euro Court Terme (€STR)",9.798,"mon",true]
 ];
+/* Titres retirés de la liste : invisibles, sauf pour un groupe qui en détient encore,
+   et qui peut alors seulement les vendre. */
+const RETIRES = [
+  ["E40","ETF CAC 40 ESG",12.51,"etf",false]
+];
 const INSTRUMENTS = [
   ...STOCKS.map(([id,name,base,p])      => ({id,name,cat:"action",pea:true,base,sigma:PROF[p].s,drift:PROF[p].d,syn:false})),
   ...ETFS.map(([id,name,base,p,syn])    => ({id,name,cat:"etf",   pea:true,base,sigma:PROF[p].s,drift:PROF[p].d,syn})),
   ...BONDS.map(([id,name,base,p,syn])   => ({id,name,cat:"oblig", pea:true,base,sigma:PROF[p].s,drift:PROF[p].d,syn})),
+  ...RETIRES.map(([id,name,base,p,syn]) => ({id,name,cat:"etf",   pea:true,base,sigma:PROF[p].s,drift:PROF[p].d,syn,retire:true})),
 ];
 // Fiches d'information en français : ABC Bourse pour les actions, Boursorama pour les trackers
 const BOURSO_T = { CAC:"1rTCAC", MSE:"1rTMSE", CEU:"1rTCEU", PE500:"1rTPE500", CW8:"1rTCW8",
@@ -663,12 +786,14 @@ function gauss(rng){ let u=0,v=0; while(u===0)u=rng(); while(v===0)v=rng(); retu
 const PATHS = {};
 function pathFor(i){ if(!PATHS[i.id]) PATHS[i.id]={prices:[i.base], rng:mulberry32(strSeed(i.id))}; return PATHS[i.id]; }
 /* Cours réels (Yahoo via relais) : REAL.quotes[id] = {price, prevClose, serie} */
-let REAL = { on:false, at:0, quotes:{}, error:null, loading:false };
-function realOn(){ return !!(CFG && CFG.realtime && CFG.realtime.mode==="live" && REAL.on); }
+let REAL = { on:false, at:0, vuLe:0, tente:false, quotes:{}, error:null, loading:false };
+function modeReel(){ return !!(CFG && CFG.realtime && CFG.realtime.mode==="live"); }
+function realOn(){ return modeReel() && REAL.on; }
 function realPrice(i){ const q=REAL.quotes[i.id]; return (q && typeof q.price==="number") ? q.price : null; }
 
 function priceAt(i, tick){
-  if(realOn()){ const p=realPrice(i); if(p!=null) return p; }   // cours réel prioritaire
+  if(modeReel()){ const p=realPrice(i); if(p!=null) return p;     // cours réel prioritaire
+    const c=dernierClose(i.id); if(c!=null) return c; }           // à défaut, dernière clôture connue
   if(tick<0) tick=0; const p=pathFor(i);
   while(p.prices.length<=tick){ const prev=p.prices[p.prices.length-1]; const z=gauss(p.rng);
     p.prices.push(prev*Math.exp((i.drift - 0.5*i.sigma*i.sigma) + i.sigma*z)); }
@@ -689,11 +814,70 @@ async function fetchReal(force){
     if(!r.ok) throw new Error("HTTP "+r.status);
     const j = await r.json();
     if(!j || !j.quotes) throw new Error("réponse inattendue");
+    const avant=REAL.at;
     REAL.quotes=j.quotes; REAL.at=j.updatedAt||Date.now(); REAL.on=true; REAL.error=null;
+    if(REAL.at!==avant) REAL.vuLe=Date.now();   // le relais a bien produit une nouvelle cotation
     return true;
   }catch(e){ REAL.error=e.message||"échec"; if(!Object.keys(REAL.quotes).length) REAL.on=false; return false; }
-  finally{ REAL.loading=false; }
+  finally{ REAL.loading=false; REAL.tente=true; }
 }
+/* La source des cours n'est pas officielle : elle peut cesser de répondre sans préavis.
+   Plutôt que de laisser passer des ordres sur des cours périmés, on les suspend et on le dit.
+   La fraîcheur se mesure à l'horloge du poste entre deux réponses du relais, jamais en
+   comparant l'heure du poste à celle du serveur : un poste mal réglé ne déclenche rien. */
+function sourceProbleme(){
+  if(!modeReel()) return null;
+  if(!REAL.on){ if(!REAL.tente) return null;      // première interrogation en cours
+    return "Cours réels indisponibles : le relais de cotations ne répond pas"+(REAL.error?" ("+REAL.error+")":"")
+      +". Les ordres sont suspendus ; les valeurs affichées reposent sur les dernières clôtures connues."; }
+  if(bourseOuverte() && REAL.vuLe && Date.now()-REAL.vuLe > 20*60000){
+    const d=new Date(REAL.vuLe), p=x=>String(x).padStart(2,"0");
+    return `Cours non actualisés depuis ${p(d.getHours())} h ${p(d.getMinutes())} : la source des cotations ne répond plus. `
+      +"Les ordres sont suspendus jusqu'à son retour ; rien n'est perdu."; }
+  return null; }
+function renderSource(){ const b=$("#srcBanner"); if(!b) return; const pb=sourceProbleme();
+  if(pb){ b.textContent=pb; b.style.display="block"; } else b.style.display="none"; }
+
+/* ---- Historique : clôtures quotidiennes et dividendes, fournis par le relais ----
+   Il donne aux courbes une trajectoire réelle (une valeur par séance depuis l'ouverture
+   de la partie) et permet de verser les dividendes détachés. */
+let HISTO = { ok:false, at:0, depuis:null, jours:[], grille:{}, dernier:{}, div:{}, erreurs:{}, err:null, loading:false };
+let SERIES = {};
+const FMT_JOUR = new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"});
+function jourParis(ts){ return FMT_JOUR.format(new Date(ts)); }            // "AAAA-MM-JJ"
+function jourFr(j){ return j.slice(8,10)+"/"+j.slice(5,7)+"/"+j.slice(0,4); }
+function debutPartie(){ const m=CFG&&CFG.market; if(!m) return null;
+  if(m.debut && /^\d{4}-\d{2}-\d{2}$/.test(m.debut)) return m.debut;
+  return m.benchAt ? jourParis(m.benchAt) : null; }
+/* Date d'une opération. Les plus anciennes n'étaient pas horodatées : on les place à l'ouverture. */
+function tsTx(x){ if(x && x.ts) return x.ts; const d=debutPartie(); return d ? Date.parse(d+"T08:00:00Z") : 0; }
+async function fetchHisto(force){
+  const url=CFG&&CFG.realtime&&CFG.realtime.url, dep=debutPartie();
+  if(!modeReel() || !url || !dep || HISTO.loading) return false;
+  HISTO.loading=true;
+  try{
+    const r=await fetch(url.replace(/\/+$/,"")+"/histo?depuis="+dep+(force?"&force=1":""),{cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const j=await r.json(); if(!j || !j.jours) throw new Error("réponse inattendue");
+    construireHisto(j, dep); return true;
+  }catch(e){ HISTO.err=e.message||"échec"; return false; }
+  finally{ HISTO.loading=false; }
+}
+function construireHisto(j, dep){
+  const auj=jourParis(Date.now());
+  let jours=Object.keys(j.jours.CAC||{});
+  if(!jours.length){ const tous={}; for(const id in j.jours) for(const d in j.jours[id]) tous[d]=1; jours=Object.keys(tous); }
+  jours=jours.filter(d=>d>=dep && d<auj).sort();          // la séance en cours est portée par les cours en direct
+  const grille={}, dernier={};
+  for(const id in j.jours){ const src=j.jours[id]; let v=null;
+    grille[id]=jours.map(d=>{ if(src[d]!=null) v=src[d]; return v; });   // un jour sans cotation reprend la précédente
+    const ks=Object.keys(src).sort(); if(ks.length) dernier[id]=src[ks[ks.length-1]]; }
+  HISTO={ ok:true, at:j.updatedAt||Date.now(), depuis:dep, jours, grille, dernier,
+          div:j.dividendes||{}, erreurs:j.erreurs||{}, err:null, loading:false };
+  SERIES={};
+}
+function dernierClose(id){ return (HISTO.ok && HISTO.dernier[id]!=null) ? HISTO.dernier[id] : null; }
+function histoDispo(){ return realOn() && HISTO.ok && HISTO.depuis===debutPartie() && HISTO.jours.length>=1; }
 /* Ancrage : fige les cours réels comme prix de départ de la simulation */
 async function anchorToReal(){
   const ok = await fetchReal(true);
@@ -702,7 +886,7 @@ async function anchorToReal(){
     if(q && typeof q.price==="number" && q.price>0){ i.base=q.price; n++; } });
   for(const k in PATHS) delete PATHS[k];
   CFG.market={started:false,running:false,startedAt:null,accumTicks:0,tickMs:CFG.market.tickMs};
-  await saveCfg();
+  await saveMarche();
   toast(`${n} cours réels repris comme prix de départ. Marché réinitialisé.`);
   return true;
 }
@@ -714,66 +898,82 @@ function marketStatus(){ const m=CFG&&CFG.market; if(!m||!m.started) return "off
    4. ÉTAT
    ===================================================================== */
 let CFG=null, PFS={}, MY=null, PROF_OK=false, CURVIEW="trade", BOOTED=false;
+let ETAT=null, ETAT_VU=false;      // état du marché (ouvert / fermé), écrit par n'importe quel poste connecté
+let ACCES={}, CODES={};            // droits de ce poste ; codes des groupes (enseignant seulement)
+let INVITS={}, ANNUAIRE={};        // invitations et parties créées (enseignant de la partie d'origine)
+let REGLES_ANCIENNES=false, ECOUTE_PROF=false, PROF_REMPLI=false, CREATION=null;
 let FILTER_CAT="all", FILTER_Q="", PROF_GROUP=null;
 const ROWREFS={};
 let SPARK_N=0;
 
-function defaultCfg(){ const groups=[]; for(let i=1;i<=6;i++) groups.push({id:"g"+i,name:"Groupe "+i});
-  return { v:2, budget:10000, feePct:0.20, teacherPin:"1234", groups,
-    market:{started:false,running:false,startedAt:null,accumTicks:0,tickMs:10000,auto:false},
+function defaultCfg(titre){ const groups=[]; for(let i=1;i<=6;i++) groups.push({id:"g"+i,name:"Groupe "+i});
+  const c={ v:3, budget:10000, feePct:0.20, groups,
+    market:{started:false,tickMs:10000,auto:false},
     horaires:{actif:false,jours:[1,2,3,4,5],debut:"15:45",fin:"17:30"}, resetToken:0,
-    realtime:{ mode:"sim", url:"" } }; }
+    realtime:{ mode:"sim", url:"" } };
+  if(titre) c.titre=titre; return c; }
 function freshPf(id){ return { id, cash:CFG.budget, holdings:{}, txs:[], rt:CFG.resetToken }; }
 function getPf(id){ let pf=PFS[id]; if(!(pf && pf.rt===CFG.resetToken)) pf=freshPf(id);
   if(!pf.holdings) pf.holdings={}; if(!pf.txs) pf.txs=[]; return pf; }
 
-async function saveCfg(){ if(FB_ON) await dbSet("cfg", CFG); else paint(); }
-async function savePf(pf){ PFS[pf.id]=pf; if(FB_ON) await dbSet("pf/"+pf.id, pf); }
+/* La configuration enregistrée est publique : on en retire tout ce qui ne doit pas l'être
+   (codes) et ce qui vit ailleurs (état d'ouverture du marché). */
+function cfgPublic(){ const c=copie(CFG); delete c.teacherPin; delete c.codes;
+  if(c.market){ delete c.market.running; delete c.market.startedAt; delete c.market.accumTicks; delete c.market.benchESG; }
+  return c; }
+async function saveCfg(){ const ok=await dbSet(chemin("cfg"), cfgPublic()); if(!ok) toast("Réglages refusés par la base : ils n'ont pas été enregistrés.",true); return ok; }
+async function saveEtat(){ const m=CFG.market, e={ running:!!m.running, accumTicks:m.accumTicks||0 };
+  if(m.startedAt) e.startedAt=m.startedAt;
+  return dbSet(chemin("etat"), e); }
+async function saveMarche(){ const ok=await saveCfg(); await saveEtat(); return ok; }
+function appliquerEtat(){ if(!CFG || !CFG.market) return; const m=CFG.market;
+  if(ETAT){ m.running=!!ETAT.running; m.startedAt=ETAT.startedAt||null; m.accumTicks=ETAT.accumTicks||0; }
+  else { m.running=!!m.running; m.startedAt=m.startedAt||null; m.accumTicks=m.accumTicks||0; } }
+async function savePf(pf){ const ok=await dbSet(chemin("pf/"+pf.id), pf); if(ok) PFS[pf.id]=pf; return ok; }
+/* Les opérations hors dividendes : ce sont elles que l'on compte et que l'on justifie. */
+function ordres(pf){ return (pf.txs||[]).filter(x=>x.type!=="DIV"); }
 
 /* =====================================================================
    5. CALCULS
    ===================================================================== */
-function holdingsValue(pf,t){ let v=0; for(const id in pf.holdings){ const q=pf.holdings[id]; if(q) v+=q*priceAt(BY_ID[id],t);} return v; }
+function holdingsValue(pf,t){ let v=0; for(const id in pf.holdings){ const q=pf.holdings[id]; if(q && BY_ID[id]) v+=q*priceAt(BY_ID[id],t);} return v; }
 function totalValue(pf,t){ return pf.cash + holdingsValue(pf,t); }
-function nbLines(pf){ let n=0; for(const id in pf.holdings){ if(pf.holdings[id]>0) n++; } return n; }
+function nbLines(pf){ let n=0; for(const id in pf.holdings){ if(pf.holdings[id]>0 && BY_ID[id]) n++; } return n; }
 /* Le groupe « Invité » sert aux démonstrations : il est suivi par l'enseignant mais
    n'entre ni dans le classement, ni dans le podium, ni dans le graphique comparatif. */
 function groupesClasses(){ return (CFG.groups||[]).filter(g=>!g.guest); }
 
 /* ---- Codes d'accès par groupe ----
-   Chaque équipe saisit son code une fois ; le poste s'en souvient (stockage local).
-   Si l'enseignant régénère les codes, les mémorisations deviennent caduques.
+   Chaque équipe saisit son code une fois. La base le compare elle-même au code attendu
+   et inscrit le droit de ce poste : le code n'est lisible depuis aucun poste élève.
+   Si l'enseignant change un code, les droits obtenus avec l'ancien tombent d'eux-mêmes.
    Le groupe Invité reste libre : il sert aux démonstrations. */
-const LS_CLE="corbeille.acces";
-function codesActifs(){ const c=CFG&&CFG.codes; return !!(c && Object.keys(c).length); }
-function codeDe(gid){ const c=(CFG&&CFG.codes)||{}; return c[gid]||null; }
-function accesMemo(){ try{ return JSON.parse(localStorage.getItem(LS_CLE)||"{}")||{}; }catch(e){ return {}; } }
-function memoriserAcces(gid,code){ try{ const a=accesMemo(); a[gid]=code; localStorage.setItem(LS_CLE,JSON.stringify(a)); }catch(e){} }
-function oublierAcces(gid){ try{ const a=accesMemo(); delete a[gid]; localStorage.setItem(LS_CLE,JSON.stringify(a)); }catch(e){} }
+const LS_CLE="corbeille.acces";      // mémorisation de la v16, reprise une fois puis supprimée
+function estProtege(gid){ const p=CFG&&CFG.proteges; if(p && p[gid]) return true;
+  const c=CFG&&CFG.codes; return !!(c && c[gid]); }
+function codesActifs(){ const p=(CFG&&(CFG.proteges||CFG.codes))||null; return !!(p && Object.keys(p).length); }
 function groupeAutorise(gid){
   const g=(CFG.groups||[]).find(x=>x.id===gid);
   if(!g || g.guest) return true;              // l'Invité est libre
-  if(!codesActifs()) return true;             // aucun code défini : comportement d'origine
-  const attendu=codeDe(gid); if(!attendu) return true;
-  return accesMemo()[gid]===attendu;
+  if(!estProtege(gid)) return true;           // aucun code pour ce groupe
+  if(PROF_OK) return true;                    // l'enseignant agit sur tous les portefeuilles
+  return !!(ACCES && ACCES.g && ACCES.g[gid]);
 }
 async function demanderCode(gid){
   const g=(CFG.groups||[]).find(x=>x.id===gid)||{name:"ce groupe"};
-  const attendu=codeDe(gid);
   const rep=await askOrder(`Accéder à ${g.name}`,
     `<p class="modal-hint" style="margin:0 0 16px">Saisissez le code à quatre chiffres remis par votre professeur. Ce poste s'en souviendra pour les prochaines séances.</p>`,
     "btn-ink",
     { label:`Code du groupe <span>— quatre chiffres</span>`, placeholder:"····", okTexte:"Entrer",
-      numerique:true, max:4, hint:"Ce code protège votre portefeuille : lui seul permet de passer des ordres en votre nom." });
-  if(!rep.ok) return false;
-  if(rep.motif===attendu){ memoriserAcces(gid,rep.motif); return true; }
-  toast("Code incorrect pour "+g.name+".",true); return false;
+      numerique:true, max:12, hint:"Ce code protège votre portefeuille : lui seul permet de passer des ordres en votre nom." });
+  if(!rep.ok || !rep.motif) return false;
+  if(await revendiquer("g", gid, rep.motif)){ if(!ACCES.g) ACCES.g={}; ACCES.g[gid]=rep.motif; return true; }
+  toast(REGLES_ANCIENNES ? "Les règles de sécurité de la base ne sont pas à jour : prévenez votre professeur." : "Code incorrect pour "+g.name+".",true); return false;
 }
 /* conserver = true : les équipes déjà pourvues gardent leur code, seuls les
-   nouveaux groupes en reçoivent un. Évite de faire ressaisir toute la classe
-   quand on ajoute un groupe en cours d'année. */
+   nouveaux groupes en reçoivent un. */
 function genererCodes(conserver){
-  const anciens = (conserver && CFG && CFG.codes) ? CFG.codes : {};
+  const anciens = conserver ? (CODES||{}) : {};
   const c={}, pris={};
   for(const k in anciens){ if(anciens[k]) pris[anciens[k]]=1; }
   (CFG.groups||[]).filter(g=>!g.guest).forEach(g=>{
@@ -782,11 +982,103 @@ function genererCodes(conserver){
     pris[n]=1; c[g.id]=n; });
   return c;
 }
+/* Enregistre les codes (côté secret) et la liste publique des groupes protégés. */
+async function ecrireCodes(c){
+  const vide=!Object.keys(c).length;
+  if(!(await dbSet(CH_SECRETS+"/codes", vide ? null : c))){ toast("Les codes n'ont pas pu être enregistrés.",true); return false; }
+  CODES=c;
+  if(vide) delete CFG.proteges; else { CFG.proteges={}; for(const g in c) CFG.proteges[g]=true; }
+  delete CFG.codes;
+  await saveCfg(); renderCodes(); return true; }
 function valueAtTick(pf,tick){ let cash=CFG.budget; const h={};
   for(const x of pf.txs){ if(x.tick>tick) continue;
-    if(x.type==="BUY"){ cash-=x.qty*x.price+x.fee; h[x.instr]=(h[x.instr]||0)+x.qty; }
+    if(x.type==="DIV"){ cash+=x.qty*x.price; }
+    else if(x.type==="BUY"){ cash-=x.qty*x.price+x.fee; h[x.instr]=(h[x.instr]||0)+x.qty; }
     else { cash+=x.qty*x.price-x.fee; h[x.instr]=(h[x.instr]||0)-x.qty; } }
-  let v=cash; for(const id in h){ if(h[id]) v+=h[id]*priceAt(BY_ID[id],tick); } return v; }
+  let v=cash; for(const id in h){ if(h[id] && BY_ID[id]) v+=h[id]*priceAt(BY_ID[id],tick); } return v; }
+
+/* ---- Courbes fondées sur les clôtures réelles ----
+   Valeur du portefeuille à chaque clôture depuis l'ouverture de la partie, obtenue en
+   rejouant le carnet d'ordres sur les cours de clôture, puis valeur actuelle. */
+function serieHisto(pf){
+  const n=(pf.txs||[]).length, c=SERIES[pf.id];
+  let base;
+  if(c && c.n===n && c.at===HISTO.at && c.rt===pf.rt && c.b===CFG.budget) base=c.v;
+  else {
+    const txs=(pf.txs||[]).map((x,k)=>({x,k,j:jourParis(tsTx(x))})).sort((p,q)=> p.j<q.j?-1 : p.j>q.j?1 : p.k-q.k);
+    let k=0, cash=CFG.budget; const h={}, dernierPrix={};
+    base=HISTO.jours.map((d,idx)=>{
+      while(k<txs.length && txs[k].j<=d){ const x=txs[k].x; k++;
+        if(x.type==="DIV") cash+=x.qty*x.price;
+        else if(x.type==="BUY"){ cash-=x.qty*x.price+(x.fee||0); h[x.instr]=(h[x.instr]||0)+x.qty; dernierPrix[x.instr]=x.price; }
+        else { cash+=x.qty*x.price-(x.fee||0); h[x.instr]=(h[x.instr]||0)-x.qty; dernierPrix[x.instr]=x.price; } }
+      let v=cash;
+      for(const id in h){ if(!h[id]) continue; const g=HISTO.grille[id];
+        const p=(g && g[idx]!=null) ? g[idx] : dernierPrix[id]; v+=h[id]*(p||0); }
+      return v; });
+    SERIES[pf.id]={ n, at:HISTO.at, rt:pf.rt, b:CFG.budget, v:base };
+  }
+  return base.concat([totalValue(pf,currentTick())]);
+}
+/* Dividendes détachés par un titre après l'ouverture de la partie, jusqu'au jour donné inclus. */
+function divCumules(id, jusquA){ const dep=debutPartie(); if(!dep || !HISTO.ok) return 0;
+  let t=0; (HISTO.div[id]||[]).forEach(d=>{ if(d.date>dep && d.date<=jusquA && divPlausible(id,d)) t+=d.montant; }); return t; }
+function serieMarche(){ const base=benchRef(), g=HISTO.grille.CAC; if(!base || !g) return null;
+  const v=HISTO.jours.map((d,idx)=> g[idx]!=null ? CFG.budget*(g[idx]+divCumules("CAC",d))/base : null);
+  const pm=perfMarche(); v.push(pm!=null ? CFG.budget*(1+pm/100) : null); return v; }
+/* Abscisses communes à toutes les courbes : les séances réelles si elles sont connues,
+   sinon les variations du marché simulé. */
+function axeCourbes(maxi){
+  if(histoDispo()) return { histo:true, n:HISTO.jours.length+1 };
+  const tick=currentTick(), N=Math.min(maxi||80,Math.max(2,tick)), ticks=[];
+  for(let i=0;i<=N;i++) ticks.push(Math.round(tick*i/N));
+  return { histo:false, n:ticks.length, ticks }; }
+function serieDe(pf, axe){ return axe.histo ? serieHisto(pf) : axe.ticks.map(t=>valueAtTick(pf,t)); }
+
+/* ---- Dividendes ----
+   Un groupe qui détient un titre la veille du détachement reçoit le dividende : le montant
+   est ajouté à ses liquidités et inscrit au carnet (une seule fois, repéré par titre et date).
+   Dans un PEA, le dividende est perçu sans prélèvement : c'est le montant brut qui est versé. */
+function divPlausible(id, d){
+  if(!(d && d.montant>0)) return false;
+  if(HISTO.erreurs[id] && String(HISTO.erreurs[id]).indexOf("devise_")===0) return false;   // montant dans une autre devise
+  const ref=dernierClose(id) || (BY_ID[id] && BY_ID[id].base) || 0;
+  return !ref || d.montant <= ref*0.25; }                                                  // garde-fou contre une donnée aberrante
+function qteAvant(pf, id, jour){ let q=0;
+  for(const x of (pf.txs||[])){ if(x.instr!==id || x.type==="DIV") continue;
+    if(jourParis(tsTx(x))>=jour) continue; q+=(x.type==="BUY" ? x.qty : -x.qty); }
+  return q; }
+function divsDus(pf){
+  const dep=debutPartie(); if(!dep || !HISTO.ok || HISTO.depuis!==dep) return [];
+  const faits={}; (pf.txs||[]).forEach(x=>{ if(x.type==="DIV" && x.cle) faits[x.cle]=1; });
+  const auj=jourParis(Date.now()), out=[];
+  for(const id in HISTO.div){ if(!BY_ID[id]) continue;
+    for(const d of HISTO.div[id]){ if(!(d.date>dep && d.date<=auj) || !divPlausible(id,d)) continue;
+      const cle=id+"@"+d.date; if(faits[cle]) continue;
+      const q=qteAvant(pf,id,d.date); if(q>0) out.push({id, date:d.date, montant:d.montant, qty:q, cle}); } }
+  return out.sort((p,q)=> p.date<q.date ? -1 : 1); }
+let DIV_EN_COURS=false;
+async function appliquerDividendes(){
+  if(DIV_EN_COURS || !CFG || !HISTO.ok) return;
+  DIV_EN_COURS=true; let total=0, n=0;
+  try{
+    // Ce poste ne verse que sur les portefeuilles qu'il a le droit d'écrire.
+    const cibles=(CFG.groups||[]).filter(g=> PROF_OK || (g.id===MY && groupeAutorise(g.id)));
+    for(const g of cibles){
+      const cur=PFS[g.id]; if(!(cur && cur.rt===CFG.resetToken)) continue;     // portefeuille jamais utilisé
+      const dus=divsDus(getPf(g.id)); if(!dus.length) continue;
+      const pf=copie(getPf(g.id)); if(!pf.txs) pf.txs=[]; if(!pf.holdings) pf.holdings={};
+      let t=0;
+      dus.forEach(d=>{ const m=d.qty*d.montant; pf.cash+=m; t+=m;
+        pf.txs.push({ tick:currentTick(), type:"DIV", instr:d.id, qty:d.qty, price:d.montant, fee:0,
+          ts:Date.parse(d.date+"T08:00:00Z"), cle:d.cle,
+          motif:`Dividende de ${dec(d.montant)} € par action, détaché le ${jourFr(d.date)}` }); });
+      if(await savePf(pf)){ total+=t; n+=dus.length; }
+    }
+  } finally{ DIV_EN_COURS=false; }
+  if(n){ toast(`${n} dividende${n>1?"s":""} versé${n>1?"s":""} : ${eur2.format(total)} au total.`);
+    if(BOOTED){ liveTick(); if(CURVIEW==="trade" && MY) renderTx(); if(CURVIEW==="prof" && PROF_OK) renderDividendes(); } }
+}
 function ranking(t){ return groupesClasses().map(g=>{ const pf=getPf(g.id);
   return {id:g.id,name:g.name,total:totalValue(pf,t),cash:pf.cash,lines:nbLines(pf),pf}; }).sort((a,b)=>b.total-a.total); }
 
@@ -810,7 +1102,7 @@ function exportBoardCSV(){ const t=currentTick(),rk=ranking(t);
 function exportPortfoliosCSV(){ const t=currentTick();
   const rows=[["Groupe","Titre","Code","Classe","Synthetique","Quantite","Cours actuel (EUR)","Valeur ligne (EUR)"]];
   CFG.groups.forEach(g=>{ const pf=getPf(g.id); rows.push([g.name,"Liquidités","—","—","—","—","—",dec(pf.cash)]);
-    for(const id in pf.holdings){ const q=pf.holdings[id]; if(!q) continue; const i=BY_ID[id],pr=priceAt(i,t);
+    for(const id in pf.holdings){ const q=pf.holdings[id]; if(!q || !BY_ID[id]) continue; const i=BY_ID[id],pr=priceAt(i,t);
       rows.push([g.name,i.name,i.id,CAT_LABEL[i.cat],i.syn?"Oui":"Non",q,dec(pr),dec(q*pr)]); } });
   dlFile(`portefeuilles_${stamp()}.csv`,csvRows(rows),"text/csv"); toast("Portefeuilles exportés."); }
 /* Carnets d'ordres de tous les groupes, avec les justifications : support d'évaluation. */
@@ -822,17 +1114,17 @@ function exportOrdresCSV(){
       const d=x.ts?new Date(x.ts):null, p=v=>String(v).padStart(2,"0");
       const date=d?`${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`:"";
       const heure=d?`${p(d.getHours())}:${p(d.getMinutes())}`:("t+"+x.tick);
-      const net=x.type==="BUY"?-(x.qty*x.price+x.fee):(x.qty*x.price-x.fee);
+      const net=netTx(x);
       const i=BY_ID[x.instr];
-      n++; if(!x.motif) sans++;
-      rows.push([g.name,date,heure,x.type==="BUY"?"Achat":"Vente",x.instr,i?i.name:"",x.qty,dec(x.price),dec(x.fee),dec(net),x.motif||""]);
+      if(x.type!=="DIV"){ n++; if(!x.motif) sans++; }
+      rows.push([g.name,date,x.type==="DIV"?"":heure,libType(x),x.instr,i?i.name:"",x.qty,dec(x.price),dec(x.fee||0),dec(net),x.motif||""]);
     }); });
   if(!n){ toast("Aucune opération à exporter.",true); return; }
   rows.push([]); rows.push(["Total operations",n,"dont sans justification",sans]);
   dlFile(`carnets-ordres_${stamp()}.csv`,csvRows(rows),"text/csv");
   toast(`${n} opération(s) exportée(s)${sans?`, dont ${sans} sans justification`:""}.`);
 }
-function exportJSON(){ const data={exporte_le:new Date().toISOString(),tick:currentTick(),configuration:CFG,portefeuilles:PFS};
+function exportJSON(){ const data={exporte_le:new Date().toISOString(),tick:currentTick(),partie:PID||"origine",configuration:cfgPublic(),portefeuilles:PFS};
   dlFile(`sauvegarde_bourse_${stamp()}.json`,JSON.stringify(data,null,2),"application/json"); toast("Sauvegarde téléchargée."); }
 
 /* =====================================================================
@@ -858,20 +1150,22 @@ function renderStatus(){ const st=marketStatus(),d=$("#dot"),x=$("#statusTxt");
   }
   x.textContent=txt; }
 function renderTape(){ const t=currentTick();
-  const make=()=>INSTRUMENTS.map(i=>{ const p=priceAt(i,t),v=(p/refPrice(i)-1)*100,up=v>=0;
+  const make=()=>INSTRUMENTS.filter(i=>!i.retire).map(i=>{ const p=priceAt(i,t),v=(p/refPrice(i)-1)*100,up=v>=0;
     return `<span class="tape-item"><span class="tk">${i.id}</span><span class="px">${pxf.format(p)}</span><span class="${up?'tape-up':'tape-dn'}">${pct(v)}</span></span>`; }).join("");
   $("#tape").innerHTML=make()+make(); }
 function renderPicker(){ const t=currentTick();
   $("#pickerGrid").innerHTML=CFG.groups.map(g=>{ const pf=getPf(g.id),tot=totalValue(pf,t);
     const p=(tot/CFG.budget-1)*100, pm0=perfMarche(), ec=(pm0!=null&&!g.guest)?p-pm0:null;
-    const verrou = (!g.guest && codesActifs() && !groupeAutorise(g.id)) ? ' 🔒' : '';
+    const verrou = (!g.guest && estProtege(g.id) && !groupeAutorise(g.id)) ? ' 🔒' : '';
     return `<button class="gbtn" data-pick="${g.id}"><div class="gn">${g.name}${verrou}</div><div class="gm">${eur0.format(tot)}${g.guest?" · hors classement":` · <span class="${cls(p)}">${pct(p)}</span>${ec!=null?` · marché ${pct(pm0)}`:""}`}</div></button>`; }).join("");
   const pk=$("#pickMkt"), pm=perfMarche();
   if(pk){ if(pm!=null){ pk.style.display="block";
       pk.innerHTML=`<b>Le marché depuis l'ouverture de la partie : <span class="mono ${cls(pm)}">${pct(pm)}</span></b> — un placement de ${eur0.format(CFG.budget)} sur l'ETF CAC 40 au lancement vaudrait ${eur2.format(CFG.budget*(1+pm/100))} aujourd'hui. C'est le repère à battre.`; }
     else pk.style.display="none"; } }
 
-function filtered(){ return INSTRUMENTS.filter(i=>{
+function filtered(){ const miens=(MY ? getPf(MY).holdings : null)||{};
+  return INSTRUMENTS.filter(i=>{
+  if(i.retire && !(miens[i.id]>0)) return false;        // un titre retiré n'apparaît qu'à qui en détient
   if(FILTER_CAT!=="all" && i.cat!==FILTER_CAT) return false;
   if(FILTER_Q){ const q=FILTER_Q.toLowerCase(); if(!(i.name.toLowerCase().includes(q)||i.id.toLowerCase().includes(q))) return false; }
   return true; }); }
@@ -883,7 +1177,7 @@ function buildMarket(){
   body.innerHTML=list.map(i=>{
     const synBadge=i.syn?`<span class="badge b-syn">synthétique</span>`:"";
     return `<tr>
-      <td class="l"><div class="nm">${i.name}</div><div class="tk">${i.id} · <a class="fiche" href="${i.fiche}" target="_blank" rel="noopener noreferrer">fiche</a></div></td>
+      <td class="l"><div class="nm">${i.name}${i.retire?' <span class="badge b-syn">retiré · vente seulement</span>':''}</div><div class="tk">${i.id} · <a class="fiche" href="${i.fiche}" target="_blank" rel="noopener noreferrer">fiche</a></div></td>
       <td class="l"><span class="badge ${CAT_BADGE[i.cat]}">${CAT_LABEL[i.cat]}</span> <span class="badge b-pea">PEA</span> ${synBadge}</td>
       <td class="px" data-px="${i.id}">—</td>
       <td class="mono" data-var="${i.id}">—</td>
@@ -931,6 +1225,7 @@ function sparkSVG(i){
 }
 function updateMarket(){
   const t=currentTick(), live=marketStatus()==="live", pf=getPf(MY); const body=$("#mktBody");
+  const bloque=!!sourceProbleme();
   const sparkDue = (SPARK_N++ % 4 === 0);   // courbes par valeur : rafraîchies toutes les ~4 s
   for(const id in ROWREFS){
     const i=BY_ID[id]; if(!i) continue;
@@ -943,13 +1238,15 @@ function updateMarket(){
       spk:body.querySelector(`[data-spark="${id}"]`) }; }
     try{
       const p=priceAt(i,t), v=(p/refPrice(i)-1)*100;
-      if(r.px){ r.px.textContent=pxf.format(p)+" €"; }
+      const sansCours = modeReel() && realPrice(i)==null;
+      if(r.px){ r.px.textContent = (sansCours && dernierClose(id)==null) ? "indisponible" : pxf.format(p)+" €";
+        r.px.title = sansCours ? "Cours du jour indisponible : dernière clôture connue." : ""; }
       if(r.vr){ r.vr.textContent=pct(v); r.vr.className="mono "+cls(v); }
       if(r.per){ const pe=perOf(i,p); r.per.textContent=pe.txt; r.per.title=pe.title; }
       const q=pf.holdings[id]||0;
       if(r.pos){ r.pos.textContent= q>0 ? `${q} · ${eur0.format(q*p)}` : "—"; }
-      if(r.buy){ r.buy.disabled=!live; }
-      if(r.sell){ r.sell.disabled=!(live&&q>0); }
+      if(r.buy){ r.buy.disabled=!live || bloque || sansCours || !!i.retire; }
+      if(r.sell){ r.sell.disabled=!(live&&q>0) || bloque || sansCours; }
       if(sparkDue && r.spk){ r.spk.innerHTML=sparkSVG(i); }
     }catch(e){ /* une ligne défaillante est ignorée, les autres continuent */ }
   }
@@ -973,28 +1270,35 @@ function updateKpis(){
     else { kmd.textContent="ETF CAC 40"; kmd.className="delta flat"; } }
 }
 function txTime(x){ if(x&&x.ts){ const d=new Date(x.ts), p=n=>String(n).padStart(2,"0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}`; } return "t+"+(x?x.tick:"?"); }
-function renderTx(){ const pf=getPf(MY); $("#txCount").textContent=pf.txs.length+(pf.txs.length>1?" opérations":" opération");
-  const tb=$("#txBody");
-  const sans=pf.txs.filter(x=>!x.motif).length;
-  const cm=$("#txCount"); if(cm && pf.txs.length) cm.textContent += sans? ` · ${sans} sans justification` : " · toutes justifiées";
+    const j=`${p(d.getDate())}/${p(d.getMonth()+1)}`;
+    return x.type==="DIV" ? j : `${j} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+  return "t+"+(x?x.tick:"?"); }
+function libType(x){ return x.type==="BUY" ? "Achat" : x.type==="DIV" ? "Dividende" : "Vente"; }
+function clsType(x){ return x.type==="BUY" ? "b-etf" : x.type==="DIV" ? "b-pea" : "b-oblig"; }
+function netTx(x){ return x.type==="BUY" ? -(x.qty*x.price+(x.fee||0)) : x.type==="DIV" ? x.qty*x.price : (x.qty*x.price-(x.fee||0)); }
+/* Opérations de la plus récente à la plus ancienne (les dividendes à leur date de détachement). */
+function txsRecentes(pf){ return (pf.txs||[]).map((x,k)=>({x,k})).sort((a,b)=>(tsTx(b.x)-tsTx(a.x)) || (b.k-a.k)).map(o=>o.x); }
+function renderTx(){ const pf=getPf(MY), od=ordres(pf), cm=$("#txCount"), tb=$("#txBody");
+  const sans=od.filter(x=>!x.motif).length;
+  cm.textContent=od.length+(od.length>1?" opérations":" opération")+(od.length ? (sans ? ` · ${sans} sans justification` : " · toutes justifiées") : "");
   if(!pf.txs.length){ tb.innerHTML=`<tr><td colspan="8" class="empty">Aucune opération pour l'instant.</td></tr>`; return; }
-  tb.innerHTML=pf.txs.slice().reverse().map(x=>{ const net=x.type==="BUY"?-(x.qty*x.price+x.fee):(x.qty*x.price-x.fee);
-    return `<tr><td class="l mono">${txTime(x)}</td><td class="l"><span class="badge ${x.type==="BUY"?"b-etf":"b-oblig"}">${x.type==="BUY"?"Achat":"Vente"}</span></td>
+  tb.innerHTML=txsRecentes(pf).map(x=>{ const net=netTx(x);
+    return `<tr><td class="l mono">${txTime(x)}</td><td class="l"><span class="badge ${clsType(x)}">${libType(x)}</span></td>
       <td class="l"><span class="tk">${x.instr}</span> ${BY_ID[x.instr]?BY_ID[x.instr].name:""}</td>
-      <td class="mono">${x.qty}</td><td class="px">${pxf.format(x.price)} €</td><td class="mono">${eur2.format(x.fee)}</td>
+      <td class="mono">${x.qty}</td><td class="px">${pxf.format(x.price)} €</td><td class="mono">${eur2.format(x.fee||0)}</td>
       <td class="mono ${net>=0?'up':'dn'}">${net>=0?"+":""}${eur2.format(net)}</td>
       <td class="l" style="max-width:260px;font-size:12.5px;${x.motif?"":"color:var(--muted)"}">${x.motif?echap(x.motif):"— non justifié"}</td></tr>`; }).join(""); }
 function echap(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
 function drawSpark(){ const c=$("#spark"); if(!c) return; const ctx=c.getContext("2d"); const dpr=window.devicePixelRatio||1,W=200,H=40;
   c.width=W*dpr; c.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-  const pf=getPf(MY),tick=currentTick(),N=40,d=[]; for(let i=0;i<=N;i++) d.push(valueAtTick(pf,Math.round(tick*i/N)));
+  const pf=getPf(MY), d=serieDe(pf, axeCourbes(40));
   if(d.length<2) return; let mn=Math.min(...d),mx=Math.max(...d); if(mx-mn<1){mx+=1;mn-=1;}
   ctx.beginPath(); d.forEach((v,i)=>{ const x=i/(d.length-1)*W,y=H-4-((v-mn)/(mx-mn))*(H-8); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
   ctx.strokeStyle=d[d.length-1]>=CFG.budget?"#157A4D":"#C0392B"; ctx.lineWidth=2; ctx.lineJoin="round"; ctx.stroke(); }
 
-const COLORS=["#0E2A47","#B8860B","#157A4D","#C0392B","#2E6FB7","#7a4b8c","#0f8a8a","#c06a2c"];
+const COLORS=["#0E2A47","#B8860B","#157A4D","#C0392B","#2E6FB7","#7a4b8c","#0f8a8a","#c06a2c",
+  "#5d6d1e","#a8336b","#3b4ea8","#8a5a2b","#1f8f5f","#b0492f","#566573","#2c7fb8","#9a7d0a","#6c3483","#117864","#922b21"];
 function renderBoard(){ const t=currentTick(),rk=ranking(t);
   const top=rk.slice(0,3),order=[1,0,2];
   const pmP=perfMarche();
@@ -1012,34 +1316,36 @@ function renderBoard(){ const t=currentTick(),rk=ranking(t);
       <td class="mono ${cls(plv)}">${plv>=0?"+":""}${eur2.format(plv)}</td><td class="mono">${eur0.format(r.cash)}</td><td class="mono">${r.lines}</td></tr>`; }).join("");
   const bn=$("#boardNote");
   if(bn) bn.innerHTML = (pm!=null)
-    ? `Référence : un placement de ${eur0.format(CFG.budget)} sur l'<b>ETF CAC 40</b> au lancement de la partie vaudrait aujourd'hui <b class="mono">${eur2.format(CFG.budget*(1+pm/100))}</b>, soit <b class="mono ${cls(pm)}">${pct(pm)}</b>. <b>Battre ce chiffre, c'est battre le marché.</b> Les deux performances couvrent la même période (${benchLabel()}).`
+    ? `Référence : un placement de ${eur0.format(CFG.budget)} sur l'<b>ETF CAC 40</b> au lancement de la partie vaudrait aujourd'hui <b class="mono">${eur2.format(CFG.budget*(1+pm/100))}</b>, soit <b class="mono ${cls(pm)}">${pct(pm)}</b>. <b>Battre ce chiffre, c'est battre le marché.</b> Les deux performances couvrent la même période (${benchLabel()}).${noteDivMarche()}`
     : `Référence du marché indisponible.`;
-  drawBigChart(); $("#chartTick").textContent="t+"+t; }
+  drawBigChart();
+  $("#chartTick").textContent = histoDispo() ? `Une valeur par séance, du ${jourFr(HISTO.jours[0])} à aujourd'hui` : "t+"+t; }
 function drawBigChart(){ const c=$("#bigChart"); if(!c) return; const ctx=c.getContext("2d"); const dpr=window.devicePixelRatio||1,W=c.clientWidth||1120,H=340;
   c.width=W*dpr; c.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-  const padL=64,padR=14,padT=14,padB=24,tick=currentTick(),N=Math.min(80,Math.max(2,tick)),ticks=[];
-  for(let i=0;i<=N;i++) ticks.push(Math.round(tick*i/N));
-  const series=groupesClasses().map((g,gi)=>({name:g.name,color:COLORS[gi%COLORS.length],data:ticks.map(t=>valueAtTick(getPf(g.id),t))}));
+  const padL=64,padR=14,padT=14,padB=24,axe=axeCourbes(80);
+  const series=groupesClasses().map((g,gi)=>({name:g.name,color:COLORS[gi%COLORS.length],data:serieDe(getPf(g.id),axe)}));
   /* Référence : ce que vaudrait le budget de départ placé sur l'ETF CAC 40 au lancement.
-     En cours réels, priceAt renvoie toujours le dernier cours : la trajectoire intrajournalière
-     n'est pas reconstituable, la courbe est alors une simple ligne de niveau, et c'est annoncé. */
+     Avec l'historique du relais, la courbe suit les clôtures réelles, comme celles des groupes.
+     Sans lui, en cours réels, elle se réduit à une ligne de niveau, et c'est annoncé. */
   const cacI=BY_ID.CAC, baseM=benchRef();
-  const marche=(cacI && baseM>0)
-    ? { name:"Marché (ETF CAC 40)", color:"#6B7B8C", plat:realOn(),
-        data:ticks.map(tt=>CFG.budget*priceAt(cacI,tt)/baseM) } : null;
+  const dm = axe.histo ? serieMarche() : ((cacI && baseM>0) ? axe.ticks.map(tt=>CFG.budget*priceAt(cacI,tt)/baseM) : null);
+  const marche = dm ? { name:"Marché (ETF CAC 40)", color:"#6B7B8C", plat:realOn() && !axe.histo, data:dm } : null;
   let mn=Infinity,mx=-Infinity; series.forEach(s=>s.data.forEach(v=>{ if(v<mn)mn=v; if(v>mx)mx=v; }));
-  if(marche) marche.data.forEach(v=>{ if(v<mn)mn=v; if(v>mx)mx=v; });
+  if(marche) marche.data.forEach(v=>{ if(v==null) return; if(v<mn)mn=v; if(v>mx)mx=v; });
   mn=Math.min(mn,CFG.budget); mx=Math.max(mx,CFG.budget); const sp=(mx-mn)||1; mn-=sp*0.08; mx+=sp*0.08;
-  const X=i=>padL+(i/(ticks.length-1))*(W-padL-padR), Y=v=>padT+(1-(v-mn)/(mx-mn))*(H-padT-padB);
+  const X=i=>padL+(i/(axe.n-1))*(W-padL-padR), Y=v=>padT+(1-(v-mn)/(mx-mn))*(H-padT-padB);
   ctx.strokeStyle="#E4EAF0"; ctx.fillStyle="#9aa7b4"; ctx.font="11px 'IBM Plex Mono',monospace"; ctx.textAlign="right";
   for(let k=0;k<=4;k++){ const v=mn+(mx-mn)*k/4,y=Y(v); ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(W-padR,y); ctx.stroke(); ctx.fillText(eur0.format(v),padL-8,y+3); }
   ctx.strokeStyle="#B8860B"; ctx.setLineDash([5,4]); const yb=Y(CFG.budget); ctx.beginPath(); ctx.moveTo(padL,yb); ctx.lineTo(W-padR,yb); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle="#B8860B"; ctx.textAlign="left"; ctx.fillText("départ",padL+4,yb-5);
+  if(axe.histo){ ctx.fillStyle="#9aa7b4"; ctx.textAlign="left"; ctx.fillText(jourFr(HISTO.jours[0]).slice(0,5),padL,H-6);
+    ctx.textAlign="right"; ctx.fillText("aujourd'hui",W-padR,H-6); }
   const myName=(CFG.groups.find(g=>g.id===MY)||{}).name;
   series.forEach(s=>{ ctx.beginPath(); s.data.forEach((v,i)=>{ const x=X(i),y=Y(v); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
     ctx.strokeStyle=s.color; ctx.lineWidth=s.name===myName?3:2; ctx.lineJoin="round"; ctx.stroke();
     const lx=X(s.data.length-1),ly=Y(s.data[s.data.length-1]); ctx.fillStyle=s.color; ctx.beginPath(); ctx.arc(lx,ly,3,0,7); ctx.fill(); });
-  if(marche){ ctx.beginPath(); marche.data.forEach((v,i)=>{ const x=X(i),y=Y(v); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  if(marche){ ctx.beginPath(); let premier=true;
+    marche.data.forEach((v,i)=>{ if(v==null) return; const x=X(i),y=Y(v); premier?ctx.moveTo(x,y):ctx.lineTo(x,y); premier=false; });
     ctx.strokeStyle=marche.color; ctx.lineWidth=2.5; ctx.setLineDash([7,5]); ctx.lineJoin="round"; ctx.stroke(); ctx.setLineDash([]);
     const mxp=X(marche.data.length-1),myp=Y(marche.data[marche.data.length-1]);
     ctx.fillStyle=marche.color; ctx.textAlign="right"; ctx.font="11px 'IBM Plex Mono',monospace";
@@ -1081,27 +1387,23 @@ async function actualiser(){
   finally{ if(b){ b.disabled=false; b.textContent="Actualiser"; } }
 }
 async function pollCfgPf(){
-  if(!FBDB) return;
-  try{
-    const c=await new Promise(res=>{ FBM.get(FBM.ref(FBDB,"cfg")).then(s=>res(s.val())).catch(()=>res(null)); });
-    if(c) CFG=c;
-    const p=await new Promise(res=>{ FBM.get(FBM.ref(FBDB,"pf")).then(s=>res(s.val())).catch(()=>res(null)); });
-    if(p) PFS=p;
-  }catch(e){}
+  const c=await dbGet(chemin("cfg")); if(c.ok && c.val){ CFG=c.val; appliquerEtat(); }
+  const p=await dbGet(chemin("pf")); if(p.ok && p.val) PFS=p.val;
 }
 
 /* ============================================================
    ANALYSE DE PORTEFEUILLE
    ============================================================ */
 function analysePositions(pf){
-  const st={}, out={ fraisTotal:0, nbOrdres:(pf.txs||[]).length };
+  const st={}, out={ fraisTotal:0, dividendes:0, nbOrdres:ordres(pf).length };
   for(const t of (pf.txs||[])){
+    if(t.type==="DIV"){ out.dividendes += t.qty*t.price; continue; }
     const s = st[t.instr] || (st[t.instr]={qty:0, cout:0});
     out.fraisTotal += t.fee||0;
     if(t.type==="BUY"){ s.qty += t.qty; s.cout += t.qty*t.price + (t.fee||0); }
     else { const pru = s.qty>0 ? s.cout/s.qty : 0; s.cout -= pru*t.qty; s.qty -= t.qty; if(s.qty<=0){ s.qty=0; s.cout=0; } }
   }
-  out.lignes = Object.keys(pf.holdings||{}).filter(id=>pf.holdings[id]>0).map(id=>{
+  out.lignes = Object.keys(pf.holdings||{}).filter(id=>pf.holdings[id]>0 && BY_ID[id]).map(id=>{
     const i=BY_ID[id], q=pf.holdings[id], p=priceAt(i,currentTick()), val=q*p;
     const s=st[id]||{qty:0,cout:0}; const pru = s.qty>0 ? s.cout/s.qty : null;
     const pv = pru!=null ? val - pru*q : null;
@@ -1115,27 +1417,33 @@ function dec2(x){ return x.toFixed(2).replace(".",","); }
    La performance d'un groupe se mesure depuis son budget de départ ; la comparaison
    doit donc porter sur la même période. Utiliser la clôture de la veille (refPrice)
    comparerait une variation d'une journée à une performance depuis le début. */
+/* Référence du marché, par ordre de préférence :
+   1. le cours figé au lancement (parties lancées depuis la v10) ;
+   2. à défaut, la clôture réelle de l'ETF CAC 40 à la première séance de la partie,
+      fournie par l'historique du relais : une valeur datée et vérifiable ;
+   3. à défaut encore, le prix de départ inscrit dans le fichier. */
+function clotureOuverture(){
+  if(!(HISTO.ok && HISTO.depuis===debutPartie() && HISTO.jours.length)) return null;
+  const g=HISTO.grille.CAC; return (g && g[0]>0) ? g[0] : null; }
 function benchRef(){ const m=CFG&&CFG.market;
   if(m && typeof m.benchStart==="number" && m.benchStart>0) return m.benchStart;
+  const c=clotureOuverture(); if(c) return c;
   const i=BY_ID.CAC; return (i && i.base>0) ? i.base : null; }
 function benchLabel(){ const m=CFG&&CFG.market;
-  if(m && m.benchAt){ const d=new Date(m.benchAt), p=n=>String(n).padStart(2,"0");
+  if(m && typeof m.benchStart==="number" && m.benchStart>0 && m.benchAt){ const d=new Date(m.benchAt), p=n=>String(n).padStart(2,"0");
     return `référence figée le ${p(d.getDate())}/${p(d.getMonth()+1)} à ${p(d.getHours())} h ${p(d.getMinutes())}`; }
+  if(!(m && m.benchStart>0)){ const c=clotureOuverture();
+    if(c) return `référence : clôture de l'ETF CAC 40 le ${jourFr(HISTO.jours[0])}, soit ${pxf.format(c)} €`; }
   return "référence : cours de départ de la partie"; }
 function fixerBench(){ const i=BY_ID.CAC; if(!i||!CFG||!CFG.market) return false;
   const p=priceAt(i,0); if(!(p>0)) return false;
   CFG.market.benchStart=p; CFG.market.benchAt=Date.now(); return true; }
 function perfMarche(){ const i=BY_ID.CAC; if(!i) return null;
   const base=benchRef(); if(!base) return null;
-  return (priceAt(i,currentTick())/base-1)*100; }
-/* Seconde référence : l'ETF CAC 40 ESG. Son cours de départ n'est pas déductible
-   du fichier (le titre a été ajouté en cours de partie) : il est saisi par
-   l'enseignant. Sans cette valeur, la colonne reste vide plutôt que fausse. */
-function benchRefESG(){ const m=CFG&&CFG.market;
-  return (m && typeof m.benchESG==="number" && m.benchESG>0) ? m.benchESG : null; }
-function perfMarcheESG(){ const i=BY_ID.E40; if(!i) return null;
-  const base=benchRefESG(); if(!base) return null;
-  return (priceAt(i,currentTick())/base-1)*100; }
+  // Les dividendes sont versés aux groupes : celui de l'ETF de référence est compté de la même façon.
+  return ((priceAt(i,currentTick())+divCumules("CAC",jourParis(Date.now())))/base-1)*100; }
+function noteDivMarche(){ return divCumules("CAC",jourParis(Date.now()))>0
+  ? " Le dividende détaché par l'ETF sur la période est compté dans sa performance." : ""; }
 function renderAnalyse(){
   const box=$("#anaBody"); if(!box) return;
   if(!MY){ box.innerHTML='<div class="card pad"><p style="margin:0;color:var(--muted)">Choisissez d\'abord votre groupe dans l\'onglet « Mon portefeuille ».</p></div>'; return; }
@@ -1145,8 +1453,6 @@ function renderAnalyse(){
   const plusGrosse = a.lignes.length ? a.lignes[0].valeur/(total||1)*100 : 0;
   const parCat={action:0,etf:0,oblig:0}; a.lignes.forEach(l=>{ parCat[l.cat]=(parCat[l.cat]||0)+l.valeur; });
   const pm=perfMarche(), ecart=(pm!=null)? perf-pm : null;
-  const pmE=perfMarcheESG(), ecartE=(pmE!=null)? perf-pmE : null,
-        ecartIdx=(pm!=null&&pmE!=null)? pmE-pm : null;
   const barre=(lab,val,tot,couleur)=>{ const pc = tot>0? val/tot*100 : 0;
     return '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:3px"><span>'+lab+'</span><span class="mono">'+eur0.format(val)+' · '+pc.toFixed(0)+' %</span></div><div style="height:8px;background:#EDF1F5;border-radius:99px;overflow:hidden"><div style="width:'+pc.toFixed(1)+'%;height:100%;background:'+couleur+'"></div></div></div>'; };
   const lignesHTML = a.lignes.length ? a.lignes.map(l=>'<tr><td class="l"><span class="tk">'+l.id+'</span> '+l.nom+'</td><td class="mono">'+l.qty+'</td><td class="px">'+(l.pru!=null?pxf.format(l.pru)+" €":"—")+'</td><td class="px">'+pxf.format(l.cours)+' €</td><td class="px">'+eur0.format(l.valeur)+'</td><td class="mono '+(l.pv!=null?cls(l.pv):"")+'">'+(l.pv!=null?(l.pv>=0?"+":"")+eur2.format(l.pv):"—")+'</td><td class="mono '+(l.pvPct!=null?cls(l.pvPct):"")+'">'+(l.pvPct!=null?pct(l.pvPct):"—")+'</td><td class="mono">'+(total>0?(l.valeur/total*100).toFixed(1)+" %":"—")+'</td></tr>').join("")
@@ -1179,13 +1485,10 @@ function renderAnalyse(){
   +'<div><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">Mon portefeuille</div><div class="mono '+cls(perf)+'" style="font-size:24px">'+pct(perf)+'</div></div>'
   +'<div><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">ETF CAC 40</div><div class="mono '+(pm!=null?cls(pm):"")+'" style="font-size:24px">'+(pm!=null?pct(pm):"—")+'</div></div>'
   +'<div><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">Écart</div><div class="mono '+(ecart!=null?cls(ecart):"")+'" style="font-size:24px">'+(ecart!=null?pct(ecart):"—")+'</div></div>'
-  +(pmE!=null?'<div style="border-left:1px solid var(--line);padding-left:26px"><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">ETF CAC 40 ESG</div><div class="mono '+cls(pmE)+'" style="font-size:24px">'+pct(pmE)+'</div></div>'
-    +'<div><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">Écart à l\'ESG</div><div class="mono '+(ecartE!=null?cls(ecartE):"")+'" style="font-size:24px">'+(ecartE!=null?pct(ecartE):"—")+'</div></div>':"")
+  +(a.dividendes>0?'<div style="border-left:1px solid var(--line);padding-left:26px"><div style="font-size:11.5px;color:var(--muted);text-transform:uppercase">Dividendes reçus</div><div class="mono up" style="font-size:24px">+'+eur2.format(a.dividendes)+'</div></div>':"")
   +'</div><p style="font-size:12.5px;color:var(--muted);margin:0 0 6px"><b>Tous ces chiffres portent sur la même période</b> : depuis le lancement de la partie ('+benchLabel()+').</p>'
   +'<p style="font-size:12.5px;color:var(--muted);margin:0 0 6px">L\'ETF CAC 40 sert de référence : il reflète la moyenne du marché parisien. Battre le marché est plus difficile qu\'il n\'y paraît.</p>'
-  +(pmE!=null
-    ? '<p style="font-size:12.5px;color:var(--muted);margin:0"><b>Deuxième référence :</b> l\'ETF CAC 40 ESG suit un indice qui retient les 40 meilleures notes environnementales, sociales et de gouvernance du CAC Large 60, en excluant notamment le charbon, les sables bitumineux, les armes controversées et le tabac. Sur la période, les deux indices divergent de '+(ecartIdx!=null?('<b class="mono '+cls(ecartIdx)+'">'+Math.abs(ecartIdx).toFixed(2).replace(".",",")+' points</b>'):"—")+' : la sélection ESG a '+(ecartIdx==null?"":(ecartIdx>=0?'fait <b>mieux</b>':'fait <b>moins bien</b>'))+' que le marché dans son ensemble. Ce constat vaut pour cette période seulement, et ne dit rien de ce qui se passera ensuite.</p>'
-    : '')+'</div>'
+  +(a.dividendes>0 ? '<p style="font-size:12.5px;color:var(--muted);margin:0">Vos dividendes sont compris dans vos liquidités, donc dans votre performance.'+noteDivMarche()+'</p>' : '')+'</div>'
   +'</div>'
   +'<div class="card tablecard" style="margin-bottom:20px"><div class="tablehead"><h2>Détail de mes positions</h2><span class="pos">PRU = prix de revient unitaire, frais inclus</span></div>'
   +'<div class="scroll"><table><thead><tr><th class="l">Valeur</th><th>Qté</th><th>PRU</th><th>Cours<br>actuel</th><th>Valeur</th><th>Plus/moins-<br>value</th><th>En %</th><th>Poids</th></tr></thead><tbody>'+lignesHTML+'</tbody></table></div></div>'
@@ -1193,15 +1496,27 @@ function renderAnalyse(){
 }
 
 function enterDesk(){ updateKpis(); buildMarket(); renderTx(); drawSpark(); updateEnTetes(); updateReadOnly(); }
-function paint(){ renderStatus();
+function renderTitre(){ const el=$("#sousTitre"); if(!el) return;
+  const t=(CFG && CFG.titre) || (PID || CREATION ? "" : "Cordée · Paris-Dauphine");
+  el.textContent=t; el.style.display=t?"":"none";
+  document.title="La Corbeille — "+(t||"Simulateur PEA"); }
+function paint(){ renderStatus(); renderTitre(); renderSource();
+  if(!CFG) return;
   if(CURVIEW==="trade"){ $("#groupPick").style.display=MY?"none":"block"; $("#groupDesk").style.display=MY?"block":"none"; MY?enterDesk():renderPicker(); }
   else if(CURVIEW==="analyse") renderAnalyse();
   else if(CURVIEW==="board") renderBoard();
-  else if(CURVIEW==="prof"){ $("#gate").style.display=PROF_OK?"none":"block"; $("#profPanel").style.display=PROF_OK?"block":"none"; if(PROF_OK) fillProf(); } }
+  else if(CURVIEW==="prof"){ $("#gate").style.display=PROF_OK?"none":"block"; $("#profPanel").style.display=PROF_OK?"block":"none";
+    const gh=$("#gateHint"); if(gh) gh.textContent = !FBDB ? "Mode local de démonstration : le code est 1234."
+      : (REGLES_ANCIENNES ? "Les règles de sécurité de la base ne sont pas à jour." : "");
+    /* Le formulaire n'est rempli qu'à l'ouverture du panneau : une donnée qui arrive de la base
+       pendant la saisie ne doit pas effacer ce que l'enseignant est en train de taper. */
+    if(PROF_OK){ if(!PROF_REMPLI){ fillProf(); PROF_REMPLI=true; }
+      else { renderMState(); renderProfGroups(); renderCodes(); renderCalState(); renderRtState(); renderDividendes(); renderParties(); } } } }
 let CAL_N=0;
 function liveTick(){
+  if(!CFG) return;
   if((CAL_N++ % 5)===0) appliquerCalendrier();   // vérification du calendrier toutes les 5 s
-  renderStatus(); renderTape();
+  renderStatus(); renderTape(); renderSource();
   /* Sans groupe choisi, la grille doit suivre les données qui arrivent de Firebase,
      sinon elle reste figée sur le budget de départ alors que les portefeuilles ont bougé. */
   if(CURVIEW==="trade"&&!MY){ renderPicker(); }
@@ -1216,9 +1531,14 @@ function liveTick(){
 async function doTrade(id,side){
   if(marketStatus()!=="live"){ toast("Le marché n'est pas ouvert.",true); return; }
   if(!MY){ toast("Choisissez d'abord un groupe.",true); return; }
-  const pf=getPf(MY); const i=BY_ID[id];
+  const pf=copie(getPf(MY)); const i=BY_ID[id];     // on travaille sur une copie : rien ne change si la base refuse
+  if(!pf.holdings) pf.holdings={}; if(!pf.txs) pf.txs=[];
   const qEl=$(`[data-qty="${id}"]`); let qty=parseInt(qEl&&qEl.value,10);
   if(!qty||qty<1){ toast("Quantité invalide.",true); return; }
+  if(side==="BUY" && i.retire){ toast("Ce titre a été retiré : il ne peut plus être acheté.",true); return; }
+  // En cours réels, pas d'ordre sans cotation fraîche
+  const pbSource=()=> sourceProbleme() || ((modeReel() && realPrice(i)==null) ? `Cours de ${i.id} indisponible : ordre impossible pour l'instant.` : null);
+  { const pb=pbSource(); if(pb){ toast(pb,true); return; } }
 
   // Contrôles préalables (sur le cours affiché au moment du clic)
   const shown=priceAt(i,currentTick()), sGross=qty*shown, sFee=sGross*CFG.feePct/100;
@@ -1241,6 +1561,8 @@ async function doTrade(id,side){
   const motif = rep.motif;
 
   // Exécution au cours en vigueur à cet instant
+  if(marketStatus()!=="live"){ toast("Le marché vient de fermer : l'ordre n'a pas été passé.",true); return; }
+  { const pb=pbSource(); if(pb){ toast(pb,true); return; } }
   const t=currentTick(), price=priceAt(i,t);
   const gross=qty*price, fee=gross*CFG.feePct/100;
   if(side==="BUY"){ if(gross+fee>pf.cash+1e-9){ toast("Argent disponible insuffisant (le cours a monté).",true); return; }
@@ -1250,7 +1572,11 @@ async function doTrade(id,side){
   const tx={tick:t,type:side,instr:id,qty,price,fee,ts:Date.now()};
   if(motif) tx.motif=motif;   // champ omis s'il est vide : Firebase ne conserve pas les valeurs vides
   pf.txs.push(tx);
-  await savePf(pf);
+  if(!(await savePf(pf))){
+    const protege=estProtege(MY) && !PROF_OK;
+    toast("Ordre refusé par la base : il n'a pas été enregistré."+(protege?" Ressaisissez le code de votre groupe.":""),true);
+    if(protege){ const g=MY; if(ACCES.g) delete ACCES.g[g]; await dbSet(chAcces()+"/g/"+g, null); MY=null; paint(); }
+    return; }
   toast(`${side==="BUY"?"Achat effectué":"Vente effectuée"} : ${qty} × ${i.id} à ${pxf.format(price)} €`);
   updateKpis(); updateMarket(); renderTx(); drawSpark();
 }
@@ -1290,23 +1616,34 @@ function askOrder(titre, recapHTML, classeBouton, opts){
 /* =====================================================================
    10. ENSEIGNANT
    ===================================================================== */
-function fillProf(){ $("#budgetIn").value=CFG.budget; $("#feeIn").value=CFG.feePct; $("#pinSet").value=CFG.teacherPin;
+function fillProf(){ $("#budgetIn").value=CFG.budget; $("#feeIn").value=CFG.feePct; $("#pinSet").value="";
   $("#speedSel").value=String(CFG.market.tickMs);
-  const nEleves=groupesClasses().length; $("#nbGroups").value=String(Math.min(8,Math.max(4,nEleves)));
+  const ti=$("#titreIn"); if(ti) ti.value=CFG.titre || (PID ? "" : "Cordée · Paris-Dauphine");
+  const di=$("#debutIn"); if(di) di.value=debutPartie()||"";
+  const sel=$("#nbGroups");
+  if(sel && !sel.options.length){ for(let n=2;n<=20;n++){ const o=document.createElement("option"); o.textContent=String(n); sel.appendChild(o); } }
+  const nEleves=groupesClasses().length; sel.value=String(Math.min(20,Math.max(2,nEleves)));
   const gc=$("#guestOn"); if(gc) gc.checked = (CFG.groups||[]).some(g=>g.guest);
   renderGroupNames(); renderMState();
-  const be=$("#benchESGIn");
-  if(be) be.value = (CFG.market && CFG.market.benchESG>0) ? String(CFG.market.benchESG).replace(".", ",") : "";
-  renderProfGroups(); fillRt(); fillEps(); renderCodes(); fillCal(); }
+  renderProfGroups(); fillRt(); fillEps(); renderCodes(); fillCal(); renderDividendes(); renderParties(); }
 function fillRt(){ const rt=(CFG.realtime||{mode:"sim",url:""});
   const m=$("#rtMode"), u=$("#rtUrl"); if(m) m.value=rt.mode==="live"?"live":"sim"; if(u) u.value=rt.url||"";
   renderRtState(); }
-function renderRtState(){ const el=$("#rtState"); if(!el) return;
+function renderHistoState(){ const el=$("#histoState"); if(!el) return;
+  if(!modeReel()){ el.textContent=""; return; }
+  const dep=debutPartie();
+  if(!dep){ el.textContent="Historique : renseignez la date d'ouverture de la partie pour obtenir les courbes réelles et les dividendes."; return; }
+  if(!HISTO.ok || HISTO.depuis!==dep){ el.textContent = HISTO.err
+      ? "Historique indisponible ("+HISTO.err+") : les courbes restent approximatives et aucun dividende n'est versé. Le relais doit être en version 17."
+      : "Historique en cours de chargement…"; return; }
+  const nd=Object.keys(HISTO.div).reduce((t,id)=>t+HISTO.div[id].filter(d=>d.date>dep).length,0);
+  el.textContent=`Historique : ${HISTO.jours.length} séance${HISTO.jours.length>1?"s":""} depuis le ${jourFr(dep)}, ${nd} détachement${nd>1?"s":""} de dividende.`; }
+function renderRtState(){ renderHistoState(); const el=$("#rtState"); if(!el) return;
   const rt=CFG.realtime||{mode:"sim"};
   if(rt.mode!=="live"){ el.textContent="Cours simulés — les mouvements sont générés par l'outil."; el.style.color="var(--muted)"; return; }
   if(REAL.error){ el.textContent="Cours réels indisponibles ("+REAL.error+") — l'outil continue en simulation."; el.style.color="#C0392B"; return; }
   if(!REAL.on){ el.textContent="Connexion au relais en cours…"; el.style.color="var(--muted)"; return; }
-  const n=Object.values(REAL.quotes).filter(q=>q&&q.price!=null).length;
+  const n=INSTRUMENTS.filter(i=>!i.retire && realPrice(i)!=null).length;
   const d=new Date(REAL.at), p=x=>String(x).padStart(2,"0");
   const ferme = !bourseOuverte();
   el.textContent=`Cours réels actifs — ${n} valeurs, mise à jour ${p(d.getHours())}:${p(d.getMinutes())}`
@@ -1368,7 +1705,7 @@ async function appliquerCalendrier(){
     }
     m.running=false; m.startedAt=null;
   }
-  try{ await saveCfg(); }catch(e){}
+  try{ await saveEtat(); }catch(e){}
   renderStatus(); renderMState();
 }
 function bourseOuverte(d){
@@ -1394,12 +1731,12 @@ function renderMState(){ const st=marketStatus(),t=currentTick();
   const el=$("#mState"); el.textContent=txt; el.style.color = (st!=="off"&&heures>=2)?"#C0392B":"var(--muted)"; }
 async function profStart(){
   if(!CFG.market.started){
-    CFG.market={started:true,running:true,startedAt:Date.now(),accumTicks:0,tickMs:CFG.market.tickMs};
+    CFG.market={started:true,running:true,startedAt:Date.now(),accumTicks:0,tickMs:CFG.market.tickMs,debut:jourParis(Date.now())};
     fixerBench();   // fige le niveau du marché au moment même du lancement
   }
   else if(!CFG.market.running){ CFG.market.running=true; CFG.market.startedAt=Date.now(); }
   CFG.market.auto=false;   // commande manuelle : le calendrier reprend la main sur demande
-  await saveCfg(); renderMState(); renderStatus(); toast("Marché ouvert."); }
+  await saveMarche(); renderMState(); renderStatus(); toast("Marché ouvert."); }
 async function profAuto(){
   if(!calActif()){ toast("Renseignez d'abord des jours et des horaires valides.",true); return; }
   CFG.market.auto=true; await saveCfg(); await appliquerCalendrier(); renderMState(); renderStatus();
@@ -1407,23 +1744,12 @@ async function profAuto(){
   toast(dansCreneau() ? "Calendrier activé : le marché est ouvert." : (p?`Calendrier activé. Prochaine ouverture ${p.libelle}.`:"Calendrier activé."));
 }
 async function profPause(){ CFG.market.auto=false;   // une pause manuelle suspend le calendrier
-  if(CFG.market.running){ CFG.market.accumTicks=currentTick(); CFG.market.running=false; CFG.market.startedAt=null;
-  await saveCfg(); renderMState(); renderStatus(); toast("Marché en pause."); } }
+  if(CFG.market.running){ CFG.market.accumTicks=currentTick(); CFG.market.running=false; CFG.market.startedAt=null; }
+  await saveMarche(); renderMState(); renderStatus(); toast("Marché en pause."); }
 async function profResetMarket(){ if(!confirm("Réinitialiser le marché ? Les cours repartent de leur valeur initiale (les portefeuilles ne sont pas effacés).")) return;
   CFG.market={started:false,running:false,startedAt:null,accumTicks:0,tickMs:CFG.market.tickMs};
-  for(const k in PATHS) delete PATHS[k]; await saveCfg(); renderMState(); renderStatus(); toast("Marché réinitialisé."); }
+  for(const k in PATHS) delete PATHS[k]; await saveMarche(); renderMState(); renderStatus(); toast("Marché réinitialisé."); }
 /* Les portefeuilles repartent du budget : la référence du marché doit repartir du même instant. */
-async function profSaveBenchESG(){
-  const el=$("#benchESGIn"); if(!el) return;
-  const brut=(el.value||"").trim().replace(",", ".");
-  if(!brut){ delete CFG.market.benchESG; await saveCfg(); renderProfGroups();
-    if(CURVIEW==="analyse") renderAnalyse(); toast("Référence ESG retirée."); return; }
-  const v=parseFloat(brut);
-  if(!(isFinite(v) && v>0)){ toast("Saisissez un cours en euros, par exemple 12,34.",true); return; }
-  CFG.market.benchESG=v; await saveCfg(); renderProfGroups();
-  if(CURVIEW==="analyse") renderAnalyse();
-  toast("Référence ESG enregistrée : "+pxf.format(v)+" €.");
-}
 async function profFixBench(){ if(!fixerBench()){ toast("Cours de l'ETF CAC 40 indisponible.",true); return; }
   await saveCfg(); renderMState(); renderProfGroups(); if(CURVIEW==="analyse") renderAnalyse();
   toast("Référence du marché figée sur le cours actuel de l'ETF CAC 40."); }
@@ -1438,7 +1764,7 @@ function ligneCmp(rang, nom, pf, t, pm, gid){
     <td class="mono ${pm!=null?cls(pm):""}">${pm!=null?pct(pm):"—"}</td>
     <td class="mono ${ec!=null?cls(ec):""}"><b>${ec!=null?pct(ec):"—"}</b></td>
     <td class="mono">${nbLines(pf)}</td>
-    <td class="mono">${(pf.txs||[]).length}</td>
+    <td class="mono">${ordres(pf).length}</td>
     <td><button class="btn btn-ghost" data-pg="${gid}">Ouvrir</button></td></tr>`;
 }
 function renderProfCompare(){
@@ -1450,12 +1776,15 @@ function renderProfCompare(){
   const rows=ranking(t).map((r,idx)=>ligneCmp(idx+1, r.name, r.pf, t, pm, r.id));
   (CFG.groups||[]).filter(g=>g.guest).forEach(g=>rows.push(ligneCmp(0, g.name+" (hors classement)", getPf(g.id), t, pm, g.id)));
   body.innerHTML = rows.join("") || `<tr><td colspan="8" class="empty">Aucun groupe configuré.</td></tr>`;
+  const reste=[]; (CFG.groups||[]).forEach(g=>{ const h=getPf(g.id).holdings||{};
+    RETIRES.forEach(r=>{ if(h[r[0]]>0) reste.push(`${g.name} détient encore ${h[r[0]]} ${r[1]}`); }); });
+  if(note && reste.length) note.innerHTML += ` <b>Titre retiré de la liste :</b> ${reste.join(" ; ")}. Ce groupe peut le vendre, plus l'acheter.`;
 }
 function exportCompareCSV(){
   const t=currentTick(), pm=perfMarche();
   const rows=[["Rang","Groupe","Valeur totale (EUR)","Performance groupe (%)","Marche ETF CAC 40 (%)","Ecart (points)","Lignes","Operations"]];
   const add=(rang,nom,pf)=>{ const tot=totalValue(pf,t), p=(tot/CFG.budget-1)*100;
-    rows.push([rang||"hors classement",nom,dec(tot),dec(p),pm!=null?dec(pm):"",pm!=null?dec(p-pm):"",nbLines(pf),(pf.txs||[]).length]); };
+    rows.push([rang||"hors classement",nom,dec(tot),dec(p),pm!=null?dec(pm):"",pm!=null?dec(p-pm):"",nbLines(pf),ordres(pf).length]); };
   ranking(t).forEach((r,i)=>add(i+1,r.name,r.pf));
   (CFG.groups||[]).filter(g=>g.guest).forEach(g=>add(0,g.name,getPf(g.id)));
   rows.push([]); rows.push(["Reference du marche",benchLabel()]);
@@ -1490,14 +1819,14 @@ function renderProfGroupDetail(){ const box=$("#pgDetail"); if(!box||!PROF_GROUP
   const g=CFG.groups.find(x=>x.id===PROF_GROUP); if(!g){ box.innerHTML=""; return; }
   const pf=getPf(PROF_GROUP), t=currentTick(), total=totalValue(pf,t), plv=total-CFG.budget, plPct=(total/CFG.budget-1)*100;
   const pmD=perfMarche(), ecD=(pmD!=null)?plPct-pmD:null;
-  const rows=Object.keys(pf.holdings).filter(id=>pf.holdings[id]>0).map(id=>{ const i=BY_ID[id],q=pf.holdings[id],p=priceAt(i,t),val=q*p;
+  const rows=Object.keys(pf.holdings).filter(id=>pf.holdings[id]>0 && BY_ID[id]).map(id=>{ const i=BY_ID[id],q=pf.holdings[id],p=priceAt(i,t),val=q*p;
     return `<tr><td class="l"><span class="tk">${id}</span> ${i.name}</td><td class="mono">${q}</td><td class="px">${pxf.format(p)} €</td><td class="px">${eur0.format(val)}</td></tr>`; });
   box.innerHTML=`
     <div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:12px">
       <div><div class="lab" style="font-size:11px;color:var(--muted);text-transform:uppercase">Valeur totale</div><div class="mono" style="font-size:20px;color:var(--ink)">${eur2.format(total)}</div></div>
       <div><div class="lab" style="font-size:11px;color:var(--muted);text-transform:uppercase">Performance</div><div class="mono ${cls(plv)}" style="font-size:20px">${pct(plPct)}</div></div>
       <div><div class="lab" style="font-size:11px;color:var(--muted);text-transform:uppercase">Liquidités</div><div class="mono" style="font-size:20px;color:var(--ink)">${eur0.format(pf.cash)}</div></div>
-      <div><div class="lab" style="font-size:11px;color:var(--muted);text-transform:uppercase">Opérations</div><div class="mono" style="font-size:20px;color:var(--ink)">${pf.txs.length}</div></div>
+      <div><div class="lab" style="font-size:11px;color:var(--muted);text-transform:uppercase">Opérations</div><div class="mono" style="font-size:20px;color:var(--ink)">${ordres(pf).length}</div></div>
       <div><div class="lab" style="font-size:11px;color:var(--muted);text-transform:uppercase">Marché</div><div class="mono ${pmD!=null?cls(pmD):""}" style="font-size:20px">${pmD!=null?pct(pmD):"—"}</div></div>
       <div><div class="lab" style="font-size:11px;color:var(--muted);text-transform:uppercase">Écart au marché</div><div class="mono ${ecD!=null?cls(ecD):""}" style="font-size:20px"><b>${ecD!=null?pct(ecD):"—"}</b></div></div>
     </div>
@@ -1509,47 +1838,68 @@ function renderProfGroupDetail(){ const box=$("#pgDetail"); if(!box||!PROF_GROUP
 /* Journal des ordres du groupe, avec la justification saisie par les élèves :
    c'est la trace écrite exploitable pour l'évaluation. */
 function journalOrdres(pf){
-  const txs=(pf.txs||[]).slice().reverse();
+  const txs=txsRecentes(pf);
   if(!txs.length) return "";
-  const sans=txs.filter(x=>!x.motif).length;
+  const od=ordres(pf), sans=od.filter(x=>!x.motif).length;
   const lignes=txs.map(x=>`<tr>
     <td class="l mono">${txTime(x)}</td>
-    <td class="l"><span class="badge ${x.type==="BUY"?"b-etf":"b-oblig"}">${x.type==="BUY"?"Achat":"Vente"}</span></td>
+    <td class="l"><span class="badge ${clsType(x)}">${libType(x)}</span></td>
     <td class="l"><span class="tk">${x.instr}</span></td>
     <td class="mono">${x.qty}</td>
     <td class="px">${pxf.format(x.price)} €</td>
     <td class="l" style="font-size:12.5px;${x.motif?"":"color:var(--muted)"}">${x.motif?echap(x.motif):"— non justifié"}</td></tr>`).join("");
   return `<h3 style="font-family:var(--disp);font-size:14px;color:var(--ink);margin:18px 0 4px">Journal des ordres et justifications</h3>
-    <p style="font-size:12px;color:var(--muted);margin:0 0 8px">${txs.length} opération${txs.length>1?"s":""}${sans?` · <b>${sans} sans justification</b>`:" · toutes justifiées"}.</p>
-    <div class="scroll"><table><thead><tr><th class="l">Heure</th><th class="l">Sens</th><th class="l">Titre</th><th>Qté</th><th>Cours</th><th class="l">Pourquoi cet ordre</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
+    <p style="font-size:12px;color:var(--muted);margin:0 0 8px">${od.length} opération${od.length>1?"s":""}${od.length ? (sans?` · <b>${sans} sans justification</b>`:" · toutes justifiées") : ""}.</p>
+    <div class="scroll"><table><thead><tr><th class="l">Date et heure</th><th class="l">Opération</th><th class="l">Titre</th><th>Qté</th><th>Cours</th><th class="l">Pourquoi cet ordre</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
 }
 function drawGroupChart(gid){
   const c=$("#pgChart"); if(!c) return; const ctx=c.getContext("2d"); if(!ctx) return;
   const dpr=window.devicePixelRatio||1, W=c.clientWidth||900, H=170;
   c.width=W*dpr; c.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-  const padL=60,padR=12,padT=12,padB=16, tick=currentTick(), N=Math.min(80,Math.max(2,tick)), ticks=[];
-  for(let k=0;k<=N;k++) ticks.push(Math.round(tick*k/N));
-  const pf=getPf(gid), data=ticks.map(tt=>valueAtTick(pf,tt));
+  const padL=60,padR=12,padT=12,padB=16, axe=axeCourbes(80);
+  const pf=getPf(gid), data=serieDe(pf,axe);
   let mn=Math.min(...data,CFG.budget), mx=Math.max(...data,CFG.budget); const sp=(mx-mn)||1; mn-=sp*0.1; mx+=sp*0.1;
-  const X=k=>padL+(k/(ticks.length-1))*(W-padL-padR), Y=v=>padT+(1-(v-mn)/(mx-mn))*(H-padT-padB);
+  const X=k=>padL+(k/(data.length-1))*(W-padL-padR), Y=v=>padT+(1-(v-mn)/(mx-mn))*(H-padT-padB);
   ctx.strokeStyle="#E4EAF0"; ctx.fillStyle="#9aa7b4"; ctx.font="10px 'IBM Plex Mono',monospace"; ctx.textAlign="right";
   for(let j=0;j<=3;j++){ const v=mn+(mx-mn)*j/3, y=Y(v); ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(W-padR,y); ctx.stroke(); ctx.fillText(eur0.format(v),padL-6,y+3); }
   ctx.strokeStyle="#B8860B"; ctx.setLineDash([5,4]); const yb=Y(CFG.budget); ctx.beginPath(); ctx.moveTo(padL,yb); ctx.lineTo(W-padR,yb); ctx.stroke(); ctx.setLineDash([]);
   const last=data[data.length-1], col=last>=CFG.budget?"#157A4D":"#C0392B";
   ctx.beginPath(); data.forEach((v,k)=>{ const x=X(k),y=Y(v); k?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.strokeStyle=col; ctx.lineWidth=2; ctx.lineJoin="round"; ctx.stroke();
 }
-async function profSave(){ CFG.budget=Math.max(0,parseFloat($("#budgetIn").value)||0);
-  CFG.feePct=Math.max(0,parseFloat($("#feeIn").value)||0); CFG.teacherPin=($("#pinSet").value||"1234").trim();
-  CFG.market.tickMs=parseInt($("#speedSel").value,10);
-  const n=parseInt($("#nbGroups").value,10), names=[...document.querySelectorAll("[data-gname]")].map(e=>e.value.trim());
+function groupesDuFormulaire(){
+  const n=parseInt($("#nbGroups").value,10)||0, names=[...document.querySelectorAll("[data-gname]")].map(e=>e.value.trim());
   const groups=[]; for(let i=0;i<n;i++) groups.push({id:"g"+(i+1),name:names[i]||("Groupe "+(i+1))});
   const gc=$("#guestOn"); if(gc&&gc.checked) groups.push({id:"guest",name:"Invité",guest:true});
-  CFG.groups=groups;
-  if(MY && !groups.some(g=>g.id===MY)) MY=null;   // le groupe sélectionné a été supprimé
+  return groups; }
+function formGroupesModifie(){ const sel=$("#nbGroups"); if(!sel || !sel.options.length) return false;
+  const cle=l=>JSON.stringify(l.map(g=>[g.id,g.name]));
+  return cle(groupesDuFormulaire())!==cle(CFG.groups||[]); }
+async function profSave(discret){
+  const np=($("#pinSet").value||"").trim();
+  if(np && np.length<6){ toast("Le code enseignant doit compter au moins six caractères.",true); return false; }
+  CFG.budget=Math.max(0,parseFloat($("#budgetIn").value)||0);
+  CFG.feePct=Math.max(0,parseFloat($("#feeIn").value)||0);
+  CFG.market.tickMs=parseInt($("#speedSel").value,10);
+  const ti=$("#titreIn"); if(ti){ const v=ti.value.trim().slice(0,60); if(v) CFG.titre=v; else delete CFG.titre; }
+  const di=$("#debutIn"); if(di && /^\d{4}-\d{2}-\d{2}$/.test(di.value) && di.value!==debutPartie()) CFG.market.debut=di.value;
+  CFG.groups=groupesDuFormulaire();
+  if(MY && !CFG.groups.some(g=>g.id===MY)) MY=null;   // le groupe sélectionné a été supprimé
   const rm=$("#rtMode"), ru=$("#rtUrl");
   if(rm&&ru) CFG.realtime={ mode:rm.value, url:(ru.value||"").trim() };
-  await saveCfg(); toast("Configuration enregistrée."); renderMState(); renderRtState();
-  if(CFG.realtime && CFG.realtime.mode==="live") fetchReal(true).then(()=>{ renderRtState(); buildMarket(); }); }
+  if(!(await saveCfg())) return false;
+  // Un groupe supprimé emporte son code
+  const garde={}; let change=false;
+  for(const g in (CODES||{})){ if(CFG.groups.some(x=>x.id===g && !x.guest)) garde[g]=CODES[g]; else change=true; }
+  if(change) await ecrireCodes(garde);
+  if(np){   // changement du code enseignant : les droits obtenus avec l'ancien tombent partout
+    if(await dbSet(CH_SECRETS+"/prof", np)){ await revendiquer("prof",null,np); $("#pinSet").value="";
+      ECOUTE_PROF=false; ecouterSecretsProf(); toast("Configuration enregistrée. Le code enseignant a été changé."); }
+    else toast("Configuration enregistrée, mais le code enseignant n'a pas pu être changé.",true);
+  } else if(!discret) toast("Configuration enregistrée.");
+  renderMState(); renderRtState(); renderProfGroups(); renderCodes(); renderTitre();
+  if(modeReel()){ fetchReal(true).then(()=>{ renderRtState(); renderSource(); buildMarket(); });
+    if(HISTO.depuis!==debutPartie()) fetchHisto(true).then(ok=>{ renderRtState(); renderDividendes(); if(ok) appliquerDividendes(); }); }
+  return true; }
 /* ----- Réglage des créneaux d'ouverture ----- */
 function fillCal(){
   const H=(CFG&&CFG.horaires)||{actif:false,jours:[1,2,3,4,5],debut:"15:45",fin:"17:30"};
@@ -1587,40 +1937,43 @@ async function profSaveCal(){
   toast("Créneaux enregistrés."+(hors?" Attention : ils débordent des heures d'Euronext, les cours seront figés sur cette partie.":""), hors);
 }
 function renderCodes(){ const box=$("#codesBox"); if(!box) return;
-  if(!codesActifs()){ box.innerHTML=`<p style="font-size:13px;color:#C0392B;margin:0"><b>Aucun code défini.</b> Tout poste peut agir sur n'importe quel portefeuille.</p>`; return; }
-  const memo=accesMemo();
-  box.innerHTML=`<div class="grid2" style="gap:8px">`+groupesClasses().map(g=>{
-    const c=codeDe(g.id), ici=memo[g.id]===c;
+  const tous=groupesClasses(), avec=tous.filter(g=>CODES && CODES[g.id]), sans=tous.filter(g=>!(CODES && CODES[g.id]));
+  if(!avec.length){ box.innerHTML=`<p style="font-size:13px;color:#C0392B;margin:0"><b>Aucun code défini.</b> Tout poste peut agir sur n'importe quel portefeuille.</p>`; return; }
+  box.innerHTML=`<div class="grid2" style="gap:8px">`+avec.map(g=>{
+    const ici=!!(ACCES && ACCES.g && ACCES.g[g.id]===CODES[g.id]);
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:9px 12px">
-      <span style="font-size:13.5px">${g.name}</span>
-      <span class="mono" style="font-size:17px;letter-spacing:3px;color:var(--ink)">${c||"—"}</span>
-      <span style="font-size:11px;color:var(--muted);min-width:78px;text-align:right">${ici?"ce poste ✓":""}</span></div>`; }).join("")+`</div>`;
+      <span style="font-size:13.5px">${echap(g.name)}</span>
+      <span class="mono" style="font-size:17px;letter-spacing:3px;color:var(--ink)">${echap(CODES[g.id])}</span>
+      <span style="font-size:11px;color:var(--muted);min-width:78px;text-align:right">${ici?"ce poste ✓":""}</span></div>`; }).join("")+`</div>`
+    + (sans.length ? `<p style="font-size:12.5px;color:#C0392B;margin:10px 0 0"><b>Sans code :</b> ${sans.map(g=>echap(g.name)).join(", ")}. « Générer les codes manquants » leur en attribue un.</p>` : "");
 }
 async function profGenererCodes(){
-  const avant=(CFG&&CFG.codes)||{};
-  CFG.codes=genererCodes(true);
-  const nouveaux=Object.keys(CFG.codes).filter(id=>!avant[id]);
-  await saveCfg(); renderCodes();
+  // Un groupe saisi dans le formulaire mais pas encore enregistré doit recevoir son code lui aussi.
+  if(formGroupesModifie()){ if(!(await profSave(true))) return; }
+  const avant=CODES||{}, c=genererCodes(true);
+  const nouveaux=Object.keys(c).filter(id=>!avant[id]);
   if(!nouveaux.length){ toast("Tous les groupes ont déjà un code ; rien n'a changé."); return; }
+  if(!(await ecrireCodes(c))) return;
   const noms=nouveaux.map(id=>{ const g=(CFG.groups||[]).find(x=>x.id===id); return g?g.name:id; });
   toast(`Code créé pour ${noms.join(", ")}. Les codes des autres équipes sont inchangés.`);
 }
 async function profRegenererCodes(){
   if(!confirm("Remplacer TOUS les codes ?\n\nLes anciens cesseront de fonctionner et chaque équipe devra ressaisir le sien à sa prochaine connexion.")) return;
-  CFG.codes=genererCodes(false);
-  try{ localStorage.removeItem(LS_CLE); }catch(e){}
-  await saveCfg(); renderCodes(); toast("Tous les codes ont été remplacés. Pensez à les redistribuer.");
+  if(formGroupesModifie()){ if(!(await profSave(true))) return; }
+  if(await ecrireCodes(genererCodes(false))) toast("Tous les codes ont été remplacés. Pensez à les redistribuer.");
 }
 async function profDesactiverCodes(){
   if(!confirm("Désactiver les codes ? Tout poste pourra de nouveau agir sur n'importe quel portefeuille.")) return;
-  CFG.codes={}; await saveCfg(); renderCodes(); toast("Codes désactivés.");
+  if(await ecrireCodes({})) toast("Codes désactivés.");
 }
-function profOublierPoste(){ try{ localStorage.removeItem(LS_CLE); }catch(e){}
+async function profOublierPoste(){ await dbSet(chAcces()+"/g", null); ACCES.g={};
+  try{ localStorage.removeItem(LS_CLE); }catch(e){}
   renderCodes(); toast("Ce poste a oublié les groupes mémorisés."); }
 function profImprimerCodes(){
-  if(!codesActifs()){ toast("Générez d'abord les codes.",true); return; }
-  const cartes=groupesClasses().map(g=>`<div class="c"><div class="n">${g.name}</div><div class="k">${codeDe(g.id)}</div>
-    <div class="u">La Corbeille · cordée Paris-Dauphine<br>À saisir une fois sur votre poste.</div></div>`).join("");
+  if(!Object.keys(CODES||{}).length){ toast("Générez d'abord les codes.",true); return; }
+  const lien=(location.origin+location.pathname+(PID?"?p="+PID:"")).replace(/^https?:\/\//,"");
+  const cartes=groupesClasses().filter(g=>CODES[g.id]).map(g=>`<div class="c"><div class="n">${echap(g.name)}</div><div class="k">${echap(CODES[g.id])}</div>
+    <div class="u">La Corbeille${CFG.titre?" · "+echap(CFG.titre):""}<br>${echap(lien)}<br>À saisir une fois sur votre poste.</div></div>`).join("");
   const w=window.open("","_blank");
   if(!w){ toast("La fenêtre d'impression a été bloquée par le navigateur.",true); return; }
   w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Codes des groupes</title>
@@ -1658,13 +2011,204 @@ async function profSaveEps(){
   toast(msg, inconnus.length||invalides.length ? true : false);
 }
 async function profResetPf(){ if(!confirm("Remettre tous les portefeuilles à zéro (budget de départ, aucune position) ?")) return;
-  CFG.resetToken=(CFG.resetToken||0)+1; fixerBench(); await saveCfg();
+  CFG.resetToken=(CFG.resetToken||0)+1; fixerBench(); CFG.market.debut=jourParis(Date.now()); SERIES={}; await saveCfg();
   for(const g of CFG.groups){ const pf=freshPf(g.id); await savePf(pf); } toast("Portefeuilles réinitialisés."); paint(); }
+
+/* =====================================================================
+   10 bis. DROITS, DIVIDENDES, PARTIES
+   ===================================================================== */
+/* ----- Accès enseignant : c'est la base qui dit si le code est le bon ----- */
+async function deverrouiller(){
+  const champ=$("#pinIn"), v=(champ.value||"").trim(); if(!v) return;
+  if(!(await revendiquer("prof", null, v))){
+    toast(REGLES_ANCIENNES ? "Les règles de sécurité de la base ne sont pas à jour." : "Code incorrect.", true); return; }
+  champ.value=""; PROF_OK=true; PROF_REMPLI=false;
+  ecouterSecretsProf(); await nettoyerCfg(); paint(); appliquerDividendes();
+}
+function ecouterSecretsProf(){
+  if(ECOUTE_PROF) return; ECOUTE_PROF=true;
+  dbListen(CH_SECRETS+"/codes", v=>{ CODES=v||{}; if(PROF_OK && CURVIEW==="prof") renderCodes(); }, ()=>{ ECOUTE_PROF=false; });
+  if(!PID){
+    dbListen("invitations", v=>{ INVITS=v||{}; renderParties(); }, ()=>{});
+    dbListen("annuaire", v=>{ ANNUAIRE=v||{}; renderParties(); }, ()=>{});
+  }
+}
+/* Première ouverture du panneau en v17 : la configuration publique est débarrassée
+   de ce que la v16 y rangeait (code enseignant, codes des groupes, référence ESG). */
+async function nettoyerCfg(){
+  if(!CFG) return;
+  const aNettoyer = CFG.teacherPin!==undefined || CFG.codes!==undefined || (CFG.market && CFG.market.benchESG!==undefined);
+  if(!aNettoyer) return;
+  const c=CFG.codes||{};
+  if(!CFG.proteges && Object.keys(c).length){ CFG.proteges={}; for(const g in c) CFG.proteges[g]=true; }
+  await saveCfg();
+}
+async function profQuitter(){ await dbSet(chAcces()+"/prof", null); if(ACCES) delete ACCES.prof;
+  PROF_OK=false; ECOUTE_PROF=false; CODES={}; paint(); toast("Ce poste n'a plus les droits de l'enseignant."); }
+
+/* Reprise de la v16, faite une fois par le premier poste qui ouvre la v17 :
+   les codes quittent la configuration publique pour la zone secrète (la base n'accepte
+   que la copie à l'identique), les codes mémorisés par ce poste sont représentés,
+   et l'état d'ouverture du marché prend sa place à part. */
+async function reprendreV16(){
+  if(!FBDB || REGLES_ANCIENNES || !CFG) return;
+  if(!PID){
+    if(CFG.teacherPin) await dbSet(CH_SECRETS+"/prof", String(CFG.teacherPin));
+    if(CFG.codes){ for(const g in CFG.codes){ if(CFG.codes[g]) await dbSet(CH_SECRETS+"/codes/"+g, String(CFG.codes[g])); } }
+    let memo={}; try{ memo=JSON.parse(localStorage.getItem(LS_CLE)||"{}")||{}; }catch(e){}
+    for(const g in memo){ if(memo[g] && !(ACCES.g && ACCES.g[g])){ if(await dbSet(chAcces()+"/g/"+g, String(memo[g]))){ if(!ACCES.g) ACCES.g={}; ACCES.g[g]=String(memo[g]); } } }
+    try{ localStorage.removeItem(LS_CLE); }catch(e){}
+  }
+  if(ETAT_VU && ETAT===null && CFG.market && CFG.market.started) await saveEtat();
+  if(BOOTED) paint();
+}
+
+/* ----- Dividendes : tableau de contrôle de l'enseignant ----- */
+function renderDividendes(){
+  const body=$("#divBody"), note=$("#divNote"); if(!body || !note) return;
+  const vide=t=>`<tr><td colspan="6" class="empty">${t}</td></tr>`;
+  const dep=debutPartie();
+  if(!modeReel()){ note.textContent="Les dividendes ne sont versés qu'en cours réels."; body.innerHTML=vide("Sans objet en cours simulés."); return; }
+  if(!dep){ note.textContent="Renseignez la date d'ouverture de la partie (bloc « Règles du jeu »)."; body.innerHTML=vide("—"); return; }
+  if(!HISTO.ok || HISTO.depuis!==dep){ note.textContent = HISTO.err ? "Historique indisponible ("+HISTO.err+")." : "Chargement de l'historique…"; body.innerHTML=vide("—"); return; }
+  note.innerHTML=`Détachements postérieurs au <b>${jourFr(dep)}</b>. Un groupe est servi s'il détenait le titre la veille du détachement ; le montant brut s'ajoute à ses liquidités, comme dans un PEA. Source : Yahoo Finance, par le relais — à rapprocher du communiqué de la société en cas de doute.`;
+  const groupes=(CFG.groups||[]), dus=groupes.map(g=>divsDus(getPf(g.id)));
+  const lignes=[];
+  for(const id in HISTO.div){ if(!BY_ID[id]) continue;
+    HISTO.div[id].forEach(d=>{ if(d.date<=dep) return; const cle=id+"@"+d.date;
+      let servis=0, total=0;
+      groupes.forEach(g=>{ (getPf(g.id).txs||[]).forEach(x=>{ if(x.type==="DIV" && x.cle===cle){ servis++; total+=x.qty*x.price; } }); });
+      const attente=dus.filter(l=>l.some(u=>u.cle===cle)).length;
+      const etat = !divPlausible(id,d) ? "écarté : montant incohérent, à vérifier"
+        : attente ? `${attente} versement${attente>1?"s":""} en attente`
+        : servis ? "versé" : "aucun groupe ne détenait le titre";
+      lignes.push({id, d, servis, total, etat}); }); }
+  lignes.sort((a,b)=> a.d.date<b.d.date ? 1 : -1);
+  body.innerHTML = lignes.length ? lignes.map(l=>`<tr>
+      <td class="l"><span class="tk">${l.id}</span> ${BY_ID[l.id].name}</td>
+      <td class="l mono">${jourFr(l.d.date)}</td>
+      <td class="px">${dec(l.d.montant)} €</td>
+      <td class="mono">${l.servis}</td>
+      <td class="px">${l.total ? eur2.format(l.total) : "—"}</td>
+      <td class="l" style="font-size:12.5px">${l.etat}</td></tr>`).join("")
+    : vide("Aucun détachement depuis l'ouverture de la partie.");
+}
+
+/* ----- Contrôle de sécurité : un poste inconnu tente six opérations interdites ----- */
+async function verifierSecurite(){
+  const box=$("#secuBox"); if(!box) return;
+  if(!FBDB){ box.innerHTML=`<p style="font-size:13px;color:var(--muted);margin:0">Ce contrôle n'a de sens que connecté à la base.</p>`; return; }
+  box.innerHTML=`<p style="font-size:13px;color:var(--muted);margin:0">Contrôle en cours…</p>`;
+  const res=[]; let app2=null, appMod=null, user2=null;
+  try{
+    appMod=await import(FB_BASE+"firebase-app.js");
+    const authMod=await import(FB_BASE+"firebase-auth.js");
+    app2=appMod.initializeApp(FB_CONFIG, "sonde-"+Date.now());
+    const auth2=authMod.initializeAuth(app2, { persistence: authMod.inMemoryPersistence });
+    user2=(await authMod.signInAnonymously(auth2)).user;
+    const db2=FBM.getDatabase(app2), u=user2.uid;
+    const interdit=async(lib, essai)=>{ let refuse=false; try{ await essai(); }catch(e){ refuse=true; } res.push({lib, ok:refuse}); };
+    await interdit("Lire le code enseignant", ()=>FBM.get(FBM.ref(db2, CH_SECRETS+"/prof")));
+    await interdit("Lire les codes des groupes", ()=>FBM.get(FBM.ref(db2, CH_SECRETS+"/codes")));
+    await interdit("Obtenir les droits de l'enseignant avec un faux code", ()=>FBM.set(FBM.ref(db2, "acces/"+SID+"/"+u+"/prof"), "faux-"+u.slice(0,8)));
+    await interdit("Modifier les réglages de la partie", ()=>FBM.set(FBM.ref(db2, chemin("cfg/budget")), 123456));
+    const gp=groupesClasses().find(g=>estProtege(g.id));
+    if(gp) await interdit(`Modifier le portefeuille de ${gp.name} sans son code`, ()=>FBM.set(FBM.ref(db2, chemin("pf/"+gp.id+"/cash")), 9999999));
+    else res.push({lib:"Modifier le portefeuille d'un groupe sans son code", ok:false, info:"aucun groupe n'a de code : les portefeuilles ne sont pas protégés"});
+    await interdit("Lire les droits d'un autre poste", ()=>FBM.get(FBM.ref(db2, chAcces())));
+  }catch(e){ res.push({lib:"Le contrôle n'a pas pu aller au bout", ok:false, info:(e && e.message)||""}); }
+  finally{
+    try{ if(user2) await user2.delete(); }catch(e){}
+    try{ if(app2 && appMod) await appMod.deleteApp(app2); }catch(e){}
+  }
+  const tout=res.length>0 && res.every(r=>r.ok);
+  box.innerHTML=`<p style="font-size:13.5px;margin:0 0 8px;color:${tout?"#157A4D":"#C0392B"}"><b>${tout?"Les six opérations interdites ont toutes été refusées.":"Au moins une opération interdite n'a pas été refusée : les règles de sécurité sont à revoir."}</b></p>`
+    + res.map(r=>`<div style="font-size:13px;padding:4px 0;border-bottom:1px solid var(--line)"><span style="color:${r.ok?"#157A4D":"#C0392B"};font-weight:700">${r.ok?"Refusé":"NON REFUSÉ"}</span> — ${echap(r.lib)}${r.info?` <span style="color:var(--muted)">(${echap(r.info)})</span>`:""}</div>`).join("");
+}
+
+/* ----- Parties des collègues (enseignant de la partie d'origine) ----- */
+function lienPartie(pid){ return location.origin+location.pathname+(pid?"?p="+pid:""); }
+function dateCourte(ts){ if(!ts) return "—"; const d=new Date(ts), p=n=>String(n).padStart(2,"0"); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()}`; }
+function renderParties(){
+  const card=$("#partiesCard"), box=$("#partiesBox"); if(!card || !box) return;
+  if(PID || !FBDB || !PROF_OK){ card.style.display="none"; return; }
+  card.style.display="block";
+  const invs=Object.keys(INVITS||{}).sort((a,b)=>((INVITS[b].le||0)-(INVITS[a].le||0)));
+  const parts=Object.keys(ANNUAIRE||{}).sort((a,b)=>((ANNUAIRE[b].le||0)-(ANNUAIRE[a].le||0)));
+  let h=`<p style="font-size:13px;margin:0 0 10px"><b>À transmettre au collègue :</b> ce lien, et un code d'invitation.<br><span class="mono" style="user-select:all;font-size:12.5px">${echap(location.origin+location.pathname+"?nouvelle")}</span></p>`;
+  h += invs.length
+    ? invs.map(c=>`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin-bottom:6px">
+        <span class="mono" style="font-size:16px;letter-spacing:2px;color:var(--ink);user-select:all">${echap(c)}</span>
+        <span style="font-size:12px;color:var(--muted);flex:1">créé le ${dateCourte(INVITS[c].le)}</span>
+        <button class="btn btn-ghost" data-invdel="${echap(c)}">Supprimer</button></div>`).join("")
+    : `<p style="font-size:13px;color:var(--muted);margin:0">Aucune invitation en cours : personne ne peut créer de partie.</p>`;
+  h += `<h3 style="font-family:var(--disp);font-size:14px;color:var(--ink);margin:16px 0 6px">Parties créées</h3>`;
+  h += parts.length
+    ? `<div class="scroll"><table><thead><tr><th class="l">Nom</th><th class="l">Créée le</th><th class="l">Lien</th></tr></thead><tbody>`
+      + parts.map(p=>`<tr><td class="l">${echap(ANNUAIRE[p].nom||"")}</td><td class="l mono">${dateCourte(ANNUAIRE[p].le)}</td><td class="l mono" style="font-size:12px;user-select:all">${echap(lienPartie(p))}</td></tr>`).join("")
+      + `</tbody></table></div>`
+    : `<p style="font-size:13px;color:var(--muted);margin:0">Aucune pour l'instant.</p>`;
+  box.innerHTML=h;
+}
+async function nouvelleInvitation(){
+  const code=aleatoire(8,"ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
+  if(await dbSet("invitations/"+code, {le:Date.now()})) toast("Code d'invitation créé : "+code);
+  else toast("L'invitation n'a pas pu être créée.",true);
+}
+async function supprimerInvitation(code){
+  if(!/^[A-Z0-9]{6,12}$/.test(code)) return;
+  if(await dbSet("invitations/"+code, null)) toast("Invitation supprimée."); else toast("Suppression refusée.",true);
+}
+
+/* ----- Création d'une partie (collègue invité) ou première installation ----- */
+function masquerNavigation(){ document.querySelectorAll(".tabs,.tape,.status").forEach(e=>{ e.style.display="none"; }); }
+function ouvrirCreation(install){
+  CREATION={ install:!!install }; masquerNavigation();
+  if(install){
+    $("#crEyebrow").textContent="Première installation";
+    $("#crTitre").textContent="Installer La Corbeille";
+    $("#crLede").textContent="Cette base est vide. Donnez un nom à votre partie et choisissez votre code enseignant ; vous réglerez ensuite les groupes dans l'onglet Enseignant.";
+    $("#crInvitBox").style.display="none";
+  }
+  switchView("creer");
+}
+function ouvrirAbsente(){ CREATION={ absente:true }; masquerNavigation(); switchView("absente"); }
+async function creerPartie(){
+  const nom=($("#crNom").value||"").trim().slice(0,60), code=($("#crCode").value||"").trim(),
+        invit=($("#crInvit").value||"").trim().toUpperCase(), b=$("#crOk");
+  if(!nom){ toast("Donnez un nom à la partie.",true); return; }
+  if(code.length<6){ toast("Le code enseignant doit compter au moins six caractères.",true); return; }
+  if(!FBDB){ toast("La création d'une partie demande la connexion à la base.",true); return; }
+  b.disabled=true;
+  try{
+    if(CREATION && CREATION.install){
+      if(!(await dbSet("secrets/_/prof", code))){ toast("Installation refusée par la base.",true); return; }
+      await dbSet("acces/_/"+UID+"/prof", code);
+      if(!(await dbSet("cfg", defaultCfg(nom)))){ toast("La configuration n'a pas pu être créée.",true); return; }
+      location.href=location.pathname; return;
+    }
+    if(!/^[A-Z0-9]{6,12}$/.test(invit)){ toast("Code d'invitation invalide.",true); return; }
+    const pid=aleatoire(8,"abcdefghjkmnpqrstuvwxyz23456789");
+    if(!(await dbSet("secrets/"+pid, {prof:code, invit}))){ toast("Création refusée : vérifiez le code d'invitation.",true); return; }
+    if(!(await dbSet("acces/"+pid+"/"+UID+"/prof", code))){ toast("La partie n'a pas pu être initialisée.",true); return; }
+    const c=defaultCfg(nom), src=await dbGet("cfg");       // on reprend la source des cours et les bénéfices par action
+    if(src.ok && src.val){ if(src.val.realtime) c.realtime=src.val.realtime; if(src.val.eps) c.eps=src.val.eps; }
+    if(!(await dbSet("parties/"+pid+"/cfg", c))){ toast("La partie n'a pas pu être initialisée.",true); return; }
+    await dbSet("annuaire/"+pid, {nom, le:Date.now()});
+    const lien=lienPartie(pid), f=$("#crFait");
+    f.style.display="block";
+    f.innerHTML=`<b>Votre partie est créée.</b><br>Lien à donner à vos élèves, et à conserver :<br>
+      <span class="mono" style="user-select:all;word-break:break-all">${echap(lien)}</span><br><br>
+      Ouvrez-la, puis l'onglet <b>Enseignant</b> avec votre code : réglez les groupes, générez leurs codes, et lancez le marché.<br><br>
+      <a class="btn btn-ink" href="${echap(lien)}" style="display:inline-block;text-decoration:none">Ouvrir ma partie</a>`;
+    b.style.display="none";
+  } finally{ b.disabled=false; }
+}
 
 /* =====================================================================
    11. NAVIGATION + ÉVÉNEMENTS
    ===================================================================== */
-function switchView(v){ CURVIEW=v;
+function switchView(v){ CURVIEW=v; if(v==="prof") PROF_REMPLI=false;
   document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.view===v));
   document.querySelectorAll(".view").forEach(s=>s.classList.toggle("active",s.id==="view-"+v)); paint(); }
 
@@ -1674,8 +2218,8 @@ document.addEventListener("click", async (e)=>{
     if(t.dataset.view) return switchView(t.dataset.view);
     if(t.dataset.pick){ const gid=t.dataset.pick;
       if(!groupeAutorise(gid)){ demanderCode(gid).then(ok=>{ if(!ok) return;
-        MY=gid; $("#groupPick").style.display="none"; $("#groupDesk").style.display="block"; enterDesk(); }); return; }
-      MY=gid; $("#groupPick").style.display="none"; $("#groupDesk").style.display="block"; enterDesk(); return; }
+        MY=gid; $("#groupPick").style.display="none"; $("#groupDesk").style.display="block"; enterDesk(); appliquerDividendes(); }); return; }
+      MY=gid; $("#groupPick").style.display="none"; $("#groupDesk").style.display="block"; enterDesk(); appliquerDividendes(); return; }
     if(t.dataset.buy) return doTrade(t.dataset.buy,"BUY");
     if(t.dataset.sell) return doTrade(t.dataset.sell,"SELL");
     if(t.dataset.cat){ FILTER_CAT=t.dataset.cat; document.querySelectorAll("[data-cat]").forEach(c=>c.setAttribute("aria-pressed",c.dataset.cat===FILTER_CAT)); buildMarket(); return; }
@@ -1685,7 +2229,15 @@ document.addEventListener("click", async (e)=>{
     return; }
   if(e.target.id==="refreshBtn") return actualiser();
   if(e.target.id==="switchGroup"){ MY=null; $("#groupDesk").style.display="none"; $("#groupPick").style.display="block"; renderPicker(); }
-  if(e.target.id==="pinBtn"){ const v=$("#pinIn").value.trim(); if(v===CFG.teacherPin){ PROF_OK=true; $("#gate").style.display="none"; $("#profPanel").style.display="block"; fillProf(); } else toast("Code incorrect.",true); }
+  if(e.target.id==="pinBtn") deverrouiller();
+  if(e.target.id==="crOk") creerPartie();
+  if(e.target.id==="secuTest") verifierSecurite();
+  if(e.target.id==="profQuit") profQuitter();
+  if(e.target.id==="invNew") nouvelleInvitation();
+  const inv=e.target.closest("[data-invdel]"); if(inv){ supprimerInvitation(inv.dataset.invdel); return; }
+  if(e.target.id==="histoMaj"){ (async()=>{ const b=e.target; b.disabled=true; const ok=await fetchHisto(true);
+    b.disabled=false; renderRtState(); if(ok){ await appliquerDividendes(); } renderDividendes();
+    toast(ok ? "Historique et dividendes à jour." : "Historique indisponible : "+(HISTO.err||"relais injoignable"), !ok); })(); }
   if(e.target.id==="mStart") profStart();
   if(e.target.id==="mPause") profPause();
   if(e.target.id==="mReset") profResetMarket();
@@ -1697,7 +2249,6 @@ document.addEventListener("click", async (e)=>{
   if(e.target.id==="rtAnchor"){ (async()=>{ CFG.realtime={mode:$("#rtMode").value,url:($("#rtUrl").value||"").trim()};
     await anchorToReal(); renderRtState(); renderMState(); buildMarket(); })(); }
   if(e.target.id==="fixBench") profFixBench();
-  if(e.target.id==="benchESGSave") profSaveBenchESG();
   if(e.target.id==="expCmp") exportCompareCSV();
   if(e.target.id==="epsSave") profSaveEps();
   const cj=e.target.closest("[data-caljour]");
@@ -1723,7 +2274,9 @@ $("#pinIn").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#pinBtn").cli
    12. DÉMARRAGE
    ===================================================================== */
 function showBanner(){ const b=$("#banner"); b.style.display="block";
-  if(FBDB){ b.className="banner ok"; b.textContent="Connecté — marché et classement synchronisés entre les postes."; setTimeout(()=>b.style.display="none",3500); }
+  if(FBDB && REGLES_ANCIENNES){ b.className="banner alerte";
+    b.textContent="Mise à jour à terminer : les règles de sécurité de la base doivent être remplacées par celles de la version 17 (fichier regles-firebase-v17.json). D'ici là, les codes d'accès et l'ouverture automatique ne fonctionnent pas."; }
+  else if(FBDB){ b.className="banner ok"; b.textContent="Connecté — marché et classement synchronisés entre les postes."; setTimeout(()=>b.style.display="none",3500); }
   else { b.className="banner local";
     b.textContent = DB_ERR
       ? "Mode local (un seul appareil) — "+DB_ERR
@@ -1731,18 +2284,30 @@ function showBanner(){ const b=$("#banner"); b.style.display="block";
 
 async function boot(){
   const connected=await dbConnect();
-  if(connected){
-    dbListen("cfg", v=>{ if(!v){ CFG=defaultCfg(); dbSet("cfg",CFG); return; } CFG=v; if(!BOOTED){ BOOTED=true; start(); } else paint(); });
-    dbListen("pf",  v=>{ PFS=v||{}; if(BOOTED) liveTick(); });
-  } else { CFG=defaultCfg(); PFS={}; BOOTED=true; start(); }
+  if(!connected){ locEcrire(CH_SECRETS+"/prof","1234"); locEcrire(chemin("cfg"), defaultCfg()); }   // démonstration sur un seul poste
+  else { const a=await dbGet(chAcces()); REGLES_ANCIENNES=!a.ok; }   // la v16 ne permettait pas cette lecture
   showBanner();
+  if(connected && PARAMS.has("nouvelle")){ ouvrirCreation(false); return; }
+  dbListen(chAcces(), v=>{ ACCES=v||{}; if(BOOTED) paint(); }, ()=>{});
+  dbListen(chemin("etat"), v=>{ ETAT=v; ETAT_VU=true; if(CFG){ appliquerEtat(); if(BOOTED) paint(); } }, ()=>{});
+  dbListen(chemin("cfg"), v=>{
+    if(!v){ if(BOOTED || CREATION) return; if(PID) ouvrirAbsente(); else ouvrirCreation(true); return; }
+    CFG=v; appliquerEtat();
+    if(!BOOTED){ BOOTED=true; start(); } else paint(); },
+    ()=>{ if(!BOOTED && !CREATION) ouvrirAbsente(); });
+  dbListen(chemin("pf"), v=>{ PFS=v||{}; if(BOOTED) liveTick(); }, ()=>{});
 }
 function start(){ switchView("trade"); renderPicker(); liveTick();
   setInterval(liveTick,1000);
+  reprendreV16();
   // Cours réels : première récupération puis rafraîchissement toutes les 2 minutes
-  const pollReal=()=>{ if(CFG && CFG.realtime && CFG.realtime.mode==="live" && CFG.realtime.url){
-      fetchReal(false).then(ok=>{ if(ok && CURVIEW==="trade" && MY) drawAllSparks(); renderRtState(); }); } };
-  pollReal(); setInterval(pollReal,120000); }
+  const pollReal=()=>{ if(modeReel() && CFG.realtime.url){
+      fetchReal(false).then(ok=>{ if(ok && CURVIEW==="trade" && MY) drawAllSparks(); renderRtState(); renderSource(); }); } };
+  pollReal(); setInterval(pollReal,120000);
+  // Historique (clôtures et dividendes) : au démarrage, puis toutes les 3 heures
+  const pollHisto=()=>{ if(modeReel() && CFG.realtime.url){
+      fetchHisto(false).then(ok=>{ renderRtState(); if(ok){ appliquerDividendes(); liveTick(); } }); } };
+  pollHisto(); setInterval(pollHisto,3*3600000); }
 
 boot();
 </script>
