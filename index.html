@@ -179,7 +179,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
 
 <div class="topbar">
   <div class="topbar-inner">
-    <div class="brand"><span class="mark">La <span class="b">Corbeille</span></span><span class="sub" id="sousTitre">Cordée · Paris-Dauphine</span><span class="ver" title="Version du fichier en ligne">v17.1 · 1 déc.</span></div>
+    <div class="brand"><span class="mark">La <span class="b">Corbeille</span></span><span class="sub" id="sousTitre">Cordée · Paris-Dauphine</span><span class="ver" title="Version du fichier en ligne">v17.2 · 3 déc.</span></div>
     <div class="status"><span id="dot" class="dot off"></span><span id="statusTxt">Chargement…</span></div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-view="trade">Mon portefeuille</button>
@@ -419,7 +419,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
         <p><b>Avant la séance.</b> Réglez le nombre de groupes et leurs noms, puis « Enregistrer la configuration ». Générez les codes d'accès et imprimez la fiche à découper : une vignette par équipe. Choisissez la source des cours — simulés pour une séance d'essai, réels pour une partie longue — puis « Démarrer » : c'est à cet instant que le budget de départ et la référence du marché sont figés.</p>
         <p><b>Pendant la séance.</b> Chaque équipe ouvre le lien, choisit son groupe et saisit son code une fois ; le poste s'en souvient. Un ordre n'est exécuté qu'après la fenêtre de confirmation, où l'équipe écrit pourquoi elle achète ou vend. « Mettre en pause » fige les ordres pour commenter ; l'onglet Classement se projette en fin de séance.</p>
         <p><b>Entre les séances.</b> Avec les créneaux automatiques, le marché s'ouvre et se ferme seul aux jours et heures choisis. Hors créneau, les élèves consultent leur portefeuille sans pouvoir passer d'ordre.</p>
-        <p><b>Trois pièges.</b> Un clic sur « Démarrer » ou « Mettre en pause » suspend le calendrier : « Rendre la main au calendrier » le rétablit. « Réinitialiser tous les portefeuilles » efface les positions de toutes les équipes, sans retour possible : exportez d'abord la sauvegarde. Si le bandeau rouge « Cours non actualisés » apparaît, la source des cotations ne répond plus : les ordres sont suspendus jusqu'à son retour, rien n'est perdu.</p>
+        <p><b>Trois pièges.</b> Avec les créneaux automatiques, « Démarrer » et « Mettre en pause » ne valent que jusqu'au prochain horaire du calendrier, qui reprend ensuite la main seul ; « Rendre la main au calendrier » le fait reprendre tout de suite. En cours réels, un ordre ne passe que pendant les heures de la Bourse de Paris, de 9 h à 17 h 30 en semaine, même si le marché de la partie est ouvert. « Réinitialiser tous les portefeuilles » efface les positions de toutes les équipes, sans retour possible : exportez d'abord la sauvegarde. Si le bandeau rouge « Cours non actualisés » apparaît, la source des cotations ne répond plus : les ordres sont suspendus jusqu'à son retour, rien n'est perdu.</p>
         <p><b>Ce que l'outil ne fait pas.</b> Les cours réels sont différés d'environ quinze minutes. Les ordres sont servis au cours affiché, sans carnet d'ordres ni contrainte de liquidité. Les codes empêchent une équipe d'agir sur le portefeuille d'une autre ; ils ne remplacent pas votre regard sur la salle.</p>
         <p style="margin-bottom:0"><b>Pour évaluer.</b> « Carnets d'ordres et justifications (CSV) » exporte, équipe par équipe, chaque décision datée avec son motif : c'est le raisonnement que l'on note, plus que le résultat.</p>
       </details>
@@ -595,7 +595,7 @@ details.peda p{font-size:13.5px; color:var(--slate); margin:0 0 12px}
           <button class="btn btn-ghost" id="expJson">Sauvegarde complète (JSON)</button>
         </div>
       </div>
-      <div class="note" style="margin-top:16px"><b>Déroulé conseillé.</b> Réglez les paramètres puis <b>Enregistrer</b> · distribuez le lien (chaque équipe choisit son groupe) · <b>Démarrer</b> · <b>Pause</b> pour commenter · projetez le <b>Classement</b> en fin de séance. Avec l'ouverture automatique, ne touchez ni à <b>Démarrer</b> ni à <b>Pause</b> : le marché s'ouvre et se ferme seul, et un clic sur l'un des deux suspend le calendrier.</div>
+      <div class="note" style="margin-top:16px"><b>Déroulé conseillé.</b> Réglez les paramètres puis <b>Enregistrer</b> · distribuez le lien (chaque équipe choisit son groupe) · <b>Démarrer</b> · <b>Pause</b> pour commenter · projetez le <b>Classement</b> en fin de séance. Avec l'ouverture automatique, le marché s'ouvre et se ferme seul : <b>Démarrer</b> et <b>Pause</b> ne valent que jusqu'au prochain horaire du calendrier.</div>
     </div>
   </section>
 </div>
@@ -835,6 +835,10 @@ function sourceProbleme(){
     return `Cours non actualisés depuis ${p(d.getHours())} h ${p(d.getMinutes())} : la source des cotations ne répond plus. `
       +"Les ordres sont suspendus jusqu'à son retour ; rien n'est perdu."; }
   return null; }
+/* En cours réels, un ordre passé Bourse fermée serait servi au dernier cours connu, par un élève
+   qui connaît déjà les nouvelles du soir. On ne l'accepte pas, même si le marché de la partie est ouvert. */
+function horsBourse(){ return (modeReel() && !bourseOuverte())
+  ? "La Bourse de Paris est fermée : en cours réels, les ordres passent de 9 h à 17 h 30, du lundi au vendredi." : null; }
 function renderSource(){ const b=$("#srcBanner"); if(!b) return; const pb=sourceProbleme();
   if(pb){ b.textContent=pb; b.style.display="block"; } else b.style.display="none"; }
 
@@ -940,10 +944,20 @@ function cfgPublic(){ const c=copie(CFG); delete c.teacherPin; delete c.codes;
   if(c.market){ delete c.market.running; delete c.market.startedAt; delete c.market.accumTicks; delete c.market.benchESG; }
   return c; }
 async function saveCfg(){ const ok=await dbSet(chemin("cfg"), cfgPublic()); if(!ok) toast("Réglages refusés par la base : ils n'ont pas été enregistrés.",true); return ok; }
-async function saveEtat(){ const m=CFG.market, e={ running:!!m.running, accumTicks:m.accumTicks||0 };
-  if(m.startedAt) e.startedAt=m.startedAt;
-  return dbSet(chemin("etat"), e); }
-async function saveMarche(){ const ok=await saveCfg(); await saveEtat(); return ok; }
+function etatDe(m){ const e={ running:!!m.running, accumTicks:m.accumTicks||0 };
+  if(m.startedAt) e.startedAt=m.startedAt; return e; }
+async function saveEtat(){ return dbSet(chemin("etat"), etatDe(CFG.market)); }
+/* Les deux écritures sont préparées AVANT d'être envoyées : dès la première, la base renvoie
+   son contenu à ce poste, qui remplace l'état en mémoire. Préparer la seconde après coup
+   reviendrait à réécrire l'ancien état — c'est ce qui rendait « Démarrer » et « Mettre en
+   pause » sans effet sur l'ouverture dans les versions 17.0 et 17.1. */
+async function saveMarche(){ const e=etatDe(CFG.market), c=cfgPublic();
+  const premiere=!ETAT_VU || ETAT===null;
+  if(premiere) await dbSet(chemin("cfg"), c);          // l'état ne peut être écrit que si la partie existe
+  const okE=await dbSet(chemin("etat"), e);
+  const okC=await dbSet(chemin("cfg"), c);
+  if(!okC) toast("Réglages refusés par la base : ils n'ont pas été enregistrés.",true);
+  return okC && okE; }
 function appliquerEtat(){ if(!CFG || !CFG.market) return; const m=CFG.market;
   if(ETAT){ m.running=!!ETAT.running; m.startedAt=ETAT.startedAt||null; m.accumTicks=ETAT.accumTicks||0; }
   else { m.running=!!m.running; m.startedAt=m.startedAt||null; m.accumTicks=m.accumTicks||0; } }
@@ -1164,10 +1178,11 @@ function $(s){ return document.querySelector(s); }
 function renderStatus(){ const st=marketStatus(),d=$("#dot"),x=$("#statusTxt");
   d.className="dot "+(st==="live"?"live":st==="pause"?"pause":"off");
   let txt = st==="live"?"Marché en direct":st==="pause"?"Marché en pause":"Marché non démarré";
-  if(calActif() && CFG.market && CFG.market.auto!==false && CFG.market.started){
+  if(calActif() && CFG.market && CFG.market.auto!==false && CFG.market.started && !manuelActif()){
     if(st==="live"){ const f=finCreneauDe(new Date()); if(f) txt="Marché en direct · clôture à "+minHhmm(f.getHours()*60+f.getMinutes()).replace(":"," h "); }
     else { const p=prochaineOuverture(); if(p) txt="Marché fermé · ouverture "+p.libelle; }
   }
+  if(st==="live" && CFG && horsBourse()) txt="Marché ouvert · Bourse fermée, ordres suspendus";
   x.textContent=txt; }
 function renderTape(){ const t=currentTick();
   const make=()=>INSTRUMENTS.filter(i=>!i.retire).map(i=>{ const p=priceAt(i,t),v=(p/refPrice(i)-1)*100,up=v>=0;
@@ -1245,7 +1260,7 @@ function sparkSVG(i){
 }
 function updateMarket(){
   const t=currentTick(), live=marketStatus()==="live", pf=getPf(MY); const body=$("#mktBody");
-  const bloque=!!sourceProbleme();
+  const bloque=!!(sourceProbleme() || horsBourse());
   const sparkDue = (SPARK_N++ % 4 === 0);   // courbes par valeur : rafraîchies toutes les ~4 s
   for(const id in ROWREFS){
     const i=BY_ID[id]; if(!i) continue;
@@ -1574,7 +1589,7 @@ async function doTrade(id,side){
   if(!qty||qty<1){ toast("Quantité invalide.",true); return; }
   if(side==="BUY" && i.retire){ toast("Ce titre a été retiré : il ne peut plus être acheté.",true); return; }
   // En cours réels, pas d'ordre sans cotation fraîche
-  const pbSource=()=> sourceProbleme() || ((modeReel() && realPrice(i)==null) ? `Cours de ${i.id} indisponible : ordre impossible pour l'instant.` : null);
+  const pbSource=()=> sourceProbleme() || horsBourse() || ((modeReel() && realPrice(i)==null) ? `Cours de ${i.id} indisponible : ordre impossible pour l'instant.` : null);
   { const pb=pbSource(); if(pb){ toast(pb,true); return; } }
 
   // Contrôles préalables (sur le cours affiché au moment du clic)
@@ -1726,9 +1741,25 @@ function prochaineOuverture(d){
   }
   return null;
 }
+/* Commande manuelle de l'enseignant (« Démarrer », « Mettre en pause ») quand les créneaux sont actifs :
+   elle ne vaut que jusqu'au prochain horaire du calendrier — la clôture du créneau en cours, ou la
+   prochaine ouverture. Passé cet instant, le calendrier reprend la main sans intervention. */
+function prochaineBascule(d){
+  if(!calActif()) return null; d=d||new Date();
+  if(dansCreneau(d)){ const f=finCreneauDe(d); return f ? f.getTime() : null; }
+  const p=prochaineOuverture(d); return p ? p.date.getTime() : null; }
+function manuelActif(){ const m=CFG&&CFG.market; return !!(m && typeof m.manuelJusqua==="number" && Date.now()<m.manuelJusqua); }
+function poserManuel(){ const m=CFG.market;
+  if(!calActif()){ m.auto=false; delete m.manuelJusqua; return; }      // pas de créneaux : commande purement manuelle
+  const t=prochaineBascule(); m.auto=true; if(t) m.manuelJusqua=t; else delete m.manuelJusqua; }
+function libelleInstant(ts){ const d=new Date(ts), n=new Date(), p=x=>String(x).padStart(2,"0");
+  const h=`${p(d.getHours())} h ${p(d.getMinutes())}`;
+  if(d.toDateString()===n.toDateString()) return "aujourd'hui à "+h;
+  if(d.toDateString()===new Date(n.getTime()+86400000).toDateString()) return "demain à "+h;
+  return JOURS_COURTS[d.getDay()]+" à "+h; }
 /* Bascule à effectuer, le cas échéant, d'après le calendrier. */
 async function appliquerCalendrier(){
-  if(!calActif() || !CFG.market || !CFG.market.started || CFG.market.auto===false) return;
+  if(!calActif() || !CFG.market || !CFG.market.started || CFG.market.auto===false || manuelActif()) return;
   const doitEtreOuvert=dansCreneau();
   if(doitEtreOuvert === !!CFG.market.running) return;          // déjà dans le bon état
   if(doitEtreOuvert){ CFG.market.running=true; CFG.market.startedAt=Date.now(); }
@@ -1762,7 +1793,16 @@ function renderGroupNames(){ const n=parseInt($("#nbGroups").value,10); const el
   for(let i=0;i<n;i++){ const g=eleves[i]||{name:"Groupe "+(i+1)};
     html+=`<div class="field"><label>Nom du groupe ${i+1}</label><input data-gname="${i}" value="${g.name.replace(/"/g,'&quot;')}"></div>`; }
   $("#groupNames").innerHTML=html; }
+function libelleDepuis(ts){ const d=new Date(ts), p=x=>String(x).padStart(2,"0");
+  return `le ${p(d.getDate())}/${p(d.getMonth()+1)} à ${p(d.getHours())} h ${p(d.getMinutes())}`; }
 function renderMState(){ const st=marketStatus(),t=currentTick();
+  if(modeReel()){   // en cours réels, les « variations » ne pilotent aucun cours : on dit seulement l'état et sa durée
+    const el=$("#mState"), m=CFG.market; let txt="Non démarré", alerte=false;
+    if(st==="pause") txt="Fermé — les élèves consultent sans pouvoir passer d'ordre.";
+    if(st==="live"){ const h=m.startedAt ? (Date.now()-m.startedAt)/3600000 : 0;
+      txt="Ouvert"+(m.startedAt ? " depuis "+libelleDepuis(m.startedAt) : "")+".";
+      if(h>=6){ alerte=true; txt+=` Le marché est ouvert sans interruption depuis ${Math.round(h)} h : cliquez sur « Rendre la main au calendrier » ou « Mettre en pause ». Les ordres ne passent de toute façon que pendant les heures de Bourse.`; } }
+    el.textContent=txt; el.style.color=alerte?"#C0392B":"var(--muted)"; return; }
   const heures=(t*CFG.market.tickMs)/3600000;
   let txt = st==="live"?`En direct — ${t} variations écoulées`:st==="pause"?`En pause — figé après ${t} variations`:"Non démarré";
   if(st!=="off" && heures>=2){ txt += `  ⚠ Le marché tourne depuis ${heures.toFixed(1)} h : les cours ont beaucoup dérivé. Pensez à « Réinitialiser le marché » avant la prochaine séance, et à mettre en pause en fin de cours.`; }
@@ -1773,18 +1813,28 @@ async function profStart(){
     fixerBench();   // fige le niveau du marché au moment même du lancement
   }
   else if(!CFG.market.running){ CFG.market.running=true; CFG.market.startedAt=Date.now(); }
-  CFG.market.auto=false;   // commande manuelle : le calendrier reprend la main sur demande
-  await saveMarche(); renderMState(); renderStatus(); toast("Marché ouvert."); }
+  poserManuel();
+  await saveMarche(); renderMState(); renderStatus(); renderCalState();
+  toast(manuelActif() ? `Marché ouvert. Le calendrier reprendra la main ${libelleInstant(CFG.market.manuelJusqua)}.` : "Marché ouvert."); }
 async function profAuto(){
   if(!calActif()){ toast("Renseignez d'abord des jours et des horaires valides.",true); return; }
-  CFG.market.auto=true; await saveCfg(); await appliquerCalendrier(); renderMState(); renderStatus();
+  CFG.market.auto=true; delete CFG.market.manuelJusqua; await saveCfg(); await appliquerCalendrier(); renderMState(); renderStatus(); renderCalState();
   const p=prochaineOuverture();
   toast(dansCreneau() ? "Calendrier activé : le marché est ouvert." : (p?`Calendrier activé. Prochaine ouverture ${p.libelle}.`:"Calendrier activé."));
 }
-async function profPause(){ CFG.market.auto=false;   // une pause manuelle suspend le calendrier
+async function profPause(){
   if(CFG.market.running){ CFG.market.accumTicks=currentTick(); CFG.market.running=false; CFG.market.startedAt=null; }
-  await saveMarche(); renderMState(); renderStatus(); toast("Marché en pause."); }
-async function profResetMarket(){ if(!confirm("Réinitialiser le marché ? Les cours repartent de leur valeur initiale (les portefeuilles ne sont pas effacés).")) return;
+  poserManuel();
+  await saveMarche(); renderMState(); renderStatus(); renderCalState();
+  toast(manuelActif() ? `Marché en pause. Le calendrier reprendra la main ${libelleInstant(CFG.market.manuelJusqua)}.` : "Marché en pause."); }
+async function profResetMarket(){
+  if(modeReel() && CFG.market.started){
+    // En cours réels, il n'y a pas de cours à faire repartir : on ferme le marché et on remet le compteur à zéro,
+    // sans toucher à la date d'ouverture de la partie ni à la référence, dont dépendent courbes et dividendes.
+    if(!confirm("Réinitialiser le marché ?\n\nEn cours réels, cela ferme le marché et remet le compteur à zéro. La date d'ouverture de la partie, la référence du marché et les portefeuilles sont conservés.")) return;
+    const m=CFG.market; m.running=false; m.startedAt=null; m.accumTicks=0; delete m.manuelJusqua;
+    await saveMarche(); renderMState(); renderStatus(); renderCalState(); toast("Marché fermé, compteur remis à zéro."); return; }
+  if(!confirm("Réinitialiser le marché ? Les cours repartent de leur valeur initiale (les portefeuilles ne sont pas effacés).")) return;
   CFG.market={started:false,running:false,startedAt:null,accumTicks:0,tickMs:CFG.market.tickMs};
   for(const k in PATHS) delete PATHS[k]; await saveMarche(); renderMState(); renderStatus(); toast("Marché réinitialisé."); }
 /* Les portefeuilles repartent du budget : la référence du marché doit repartir du même instant. */
@@ -1953,7 +2003,8 @@ function fillCal(){
 function renderCalState(){
   const el=$("#calState"); if(!el) return;
   if(!calActif()){ el.textContent="Créneaux inactifs : le marché ne s'ouvre que par les boutons ci-dessus."; el.style.color="var(--muted)"; return; }
-  if(CFG.market && CFG.market.auto===false){ el.innerHTML="Créneaux définis mais <b>suspendus</b> : vous avez ouvert ou fermé le marché à la main. Rendez la main au calendrier pour qu'il reprenne."; el.style.color="#B8860B"; return; }
+  if(CFG.market && CFG.market.auto===false){ el.innerHTML="Créneaux définis mais <b>suspendus</b> par une commande manuelle antérieure. Cliquez sur « Rendre la main au calendrier » pour qu'il reprenne."; el.style.color="#B8860B"; return; }
+  if(manuelActif()){ el.innerHTML=`Commande manuelle en cours : le marché reste <b>${CFG.market.running?"ouvert":"en pause"}</b>, et le calendrier reprendra la main <b>${libelleInstant(CFG.market.manuelJusqua)}</b>. « Rendre la main au calendrier » le fait reprendre tout de suite.`; el.style.color="#B8860B"; return; }
   const p=prochaineOuverture(), H=CFG.horaires;
   const jours=[1,2,3,4,5,6,0].filter(j=>H.jours.indexOf(j)>=0).map(j=>JOURS_COURTS[j].slice(0,3)).join(", ");
   const plage=`${jours} · ${String(H.debut).replace(":"," h ")} – ${String(H.fin).replace(":"," h ")}`;
@@ -1969,7 +2020,7 @@ async function profSaveCal(){
     if(!(hhmmMin(fin)>hhmmMin(deb))){ toast("La clôture doit être postérieure à l'ouverture.",true); return; }
   }
   CFG.horaires={actif:$("#calOn").checked, jours:jours.length?jours:[1,2,3,4,5], debut:deb||"15:45", fin:fin||"17:30"};
-  if(CFG.horaires.actif) CFG.market.auto=true;
+  if(CFG.horaires.actif){ CFG.market.auto=true; delete CFG.market.manuelJusqua; }
   await saveCfg(); await appliquerCalendrier(); renderCalState(); renderMState(); renderStatus();
   const hors = CFG.horaires.actif && (hhmmMin(CFG.horaires.fin)>17*60+30 || hhmmMin(CFG.horaires.debut)<9*60);
   toast("Créneaux enregistrés."+(hors?" Attention : ils débordent des heures d'Euronext, les cours seront figés sur cette partie.":""), hors);
@@ -2077,7 +2128,11 @@ async function nettoyerCfg(){
   if(!CFG) return;
   const sansSeuil = typeof CFG.justifDepuis!=="number";
   if(sansSeuil){ const s=seuilJustif(); CFG.justifDepuis = isFinite(s) ? s : Date.now(); }
-  const aNettoyer = sansSeuil || CFG.teacherPin!==undefined || CFG.codes!==undefined || (CFG.market && CFG.market.benchESG!==undefined);
+  // Suspension héritée d'une version où une commande manuelle arrêtait le calendrier pour de bon :
+  // les créneaux sont cochés, donc le calendrier reprend.
+  const suspendu = calActif() && CFG.market && CFG.market.auto===false;
+  if(suspendu) CFG.market.auto=true;
+  const aNettoyer = suspendu || sansSeuil || CFG.teacherPin!==undefined || CFG.codes!==undefined || (CFG.market && CFG.market.benchESG!==undefined);
   if(!aNettoyer) return;
   const c=CFG.codes||{};
   if(!CFG.proteges && Object.keys(c).length){ CFG.proteges={}; for(const g in c) CFG.proteges[g]=true; }
@@ -2345,6 +2400,8 @@ function start(){ switchView("trade"); renderPicker(); liveTick();
   const pollReal=()=>{ if(modeReel() && CFG.realtime.url){
       fetchReal(false).then(ok=>{ if(ok) completerHisto(); if(ok && CURVIEW==="trade" && MY) drawAllSparks(); renderRtState(); renderSource(); }); } };
   pollReal(); setInterval(pollReal,120000);
+  // Un poste qui sort de veille redemande les cours tout de suite, sans attendre deux minutes.
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) pollReal(); });
   // Historique (clôtures et dividendes) : au démarrage, puis toutes les 3 heures
   const pollHisto=()=>{ if(modeReel() && CFG.realtime.url){
       fetchHisto(false).then(ok=>{ if(ok) completerHisto(); renderRtState(); if(ok){ appliquerDividendes(); liveTick(); } }); } };
